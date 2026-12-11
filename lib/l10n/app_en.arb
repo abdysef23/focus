@@ -1,0 +1,622 @@
+{
+  "@@locale": "en",
+  "appTitle": "Muhasabat Al-Nafs",
+  "navToday": "Today",
+  "navChallenges": "Challenges",
+  "navAnalytics": "Analytics",
+  "navMore": "More",
+  "languageShortAr": "AR",
+  "languageShortEn": "EN",
+  "languageToggleTooltip": "Switch language (Arabic / English)",
+  "themeModeToggleTooltip": "Toggle Light / Dark mode",
+  "designLabBannerTitle": "Design Lab",
+  "designLabBannerSubtitle": "Compare 8 visual directions on the Today screen in both languages and light/dark modes",
+  "designLabSelectDirection": "Design Direction",
+  "designLabLightMode": "Light",
+  "designLabDarkMode": "Dark",
+  "designLabFontLabel": "Font",
+  "designLabDensityLabel": "Density",
+  "designLabRadiusLabel": "Radius",
+  "designLabStyleLabel": "Character",
+  "designLabPreviewOnlyNotice": "Phase 1 Preview — sample data for choosing your design direction",
+  "designLabOpenSettings": "Settings & Foundation",
+  "designLabHidePanel": "Collapse Lab Bar",
+  "designLabShowPanel": "Show Lab Bar",
+
+  "dir1Name": "1. Paper Serenity",
+  "dir1Tagline": "Warm · Calm · Ink & Parchment",
+  "dir2Name": "2. Focus Oasis",
+  "dir2Tagline": "Emerald Teal · Balanced · Easy on eyes",
+  "dir3Name": "3. Crisp Horizon",
+  "dir3Tagline": "Geometric · Clean Cobalt · High clarity",
+  "dir4Name": "4. Inked Midnight",
+  "dir4Tagline": "Deep contrast · Amber accents · Focused",
+  "dir5Name": "5. Athletic Pulse",
+  "dir5Tagline": "Energetic · Bold metrics · Momentum",
+  "dir6Name": "6. Clay & Stone",
+  "dir6Tagline": "Soft earth · Rounded cards · Organic",
+  "dir7Name": "7. Compact Ledger",
+  "dir7Tagline": "High density · Clean rules · Desktop-first",
+  "dir8Name": "8. Emerald & Gold",
+  "dir8Tagline": "Modern classic · Refined calm · Grounded",
+
+  "todayHeaderDateSample": "Friday, Dec 11, 2026",
+  "todayHeaderHijriSample": "1 Rajab 1448 AH",
+  "todayStreakLabel": "{count} day streak",
+  "@todayStreakLabel": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "todayProgressRingLabel": "Completion",
+  "todayTasksSummary": "{done} of {total} leaf tasks",
+  "@todayTasksSummary": {
+    "placeholders": {
+      "done": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "todayQuickScoresTitle": "Daily Check-in",
+  "todayProductivityLabel": "Productivity",
+  "todayAntiWasteLabel": "Time Guard",
+  "todayHighlightLabel": "Best thing today",
+  "todayHighlightSample": "Finished the algorithms summary without opening Telegram during the session.",
+  "todayTasksSectionTitle": "Today's Tasks",
+  "todayAddTaskButton": "New Task",
+  "todayWastedTimeButton": "Wasted Time",
+  "todayCloseDayButton": "Close Day",
+  "todayStartPomodoro": "Start Pomodoro",
+  "todayRecurringBadge": "Recurring",
+  "todayCarriedOverBadge": "Carried over",
+  "todaySubtasksProgress": "{done}/{total} subtasks",
+  "@todaySubtasksProgress": {
+    "placeholders": {
+      "done": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+
+  "sampleTask1Title": "Morning Adhkar & Quran Wird",
+  "sampleTask2Title": "Study Computer Networks — Chapter 4",
+  "sampleTask2Sub1": "Read summary and solve review questions",
+  "sampleTask2Sub2": "Hands-on TCP flow exercise",
+  "sampleTask2Sub3": "Review flash cards",
+  "sampleTask3Title": "Review yesterday's coding problem",
+  "sampleTask4Title": "Plan tomorrow before sleep",
+
+  "todayNotesTitle": "Today's Numbered Notes",
+  "todayInsertTimeButton": "Insert Time",
+  "todayAutoSavedLabel": "Auto-saved",
+  "todayNotesHint": "Write your notes here... auto-numbered on every new line (e.g. 1. ...)",
+  "sampleNotesContent": "1. [09:10 AM] Started the first study block with a clear mind.\n2. [11:25 AM] Noticed a quick drift toward #telegram and recovered after 10 minutes.\n3. [04:15 PM] Muting phone notifications doubled my focus.",
+
+  "todayTimeWasteSummary": "Time lost today: {minutes} min",
+  "@todayTimeWasteSummary": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "todayTimeWasteSampleReason": "Telegram · 15m",
+
+  "todayOffDayBadge": "Off Day",
+  "todayMarkOffDay": "Mark as Off Day",
+  "todayResumeNormalDay": "Switch to Normal Day",
+  "todayOffDayBanner": "Today is marked as an Off Day — streak is preserved and excluded from stats.",
+  "todayEmptyTasksTitle": "No tasks for today yet",
+  "todayEmptyTasksSubtitle": "Add your first task or set up recurring tasks that appear automatically.",
+  "todayCarryoverBannerTitle": "You have {count} unfinished tasks from {date}",
+  "@todayCarryoverBannerTitle": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "date": { "type": "String" }
+    }
+  },
+  "todayCarryoverButton": "Carry over",
+  "todayCarryoverDone": "Carried over {count} tasks to {date}",
+  "@todayCarryoverDone": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "date": { "type": "String" }
+    }
+  },
+  "todayCarryoverSingleAction": "Carry to tomorrow",
+  "todayCarryoverSingleDone": "Task carried over to tomorrow",
+  "todayCarryoverAlreadyExists": "Task is already carried over to that day",
+  "todayDeleteTaskTooltip": "Delete task",
+  "todayAddSubtaskTooltip": "Add subtask",
+  "todayTaskDeleted": "Task deleted",
+  "todayAddTaskDialogTitle": "New Task for Today",
+  "todayAddSubtaskDialogTitle": "New Subtask",
+  "todayTaskTitleHint": "e.g. Review Chapter 5...",
+  "saveAction": "Save",
+  "cancelAction": "Cancel",
+  "addAction": "Add",
+
+  "todayQuickCaptureButton": "Quick Capture",
+  "todayQuickCaptureTitle": "Quick Note Capture",
+  "todayQuickCaptureHint": "Appended immediately as a numbered line to today's notes...",
+  "todayQuickCaptureSaved": "Note line added to today's log",
+  "todayNotesSavingLabel": "Saving...",
+  "todayNotesTagsTitle": "Extracted tags:",
+  "todayNotRatedYet": "Not rated",
+
+  "todayWastedTimeSheetTitle": "Log Time Waste",
+  "todayWastedTimeReasonLabel": "Reason",
+  "todayWastedTimeMinutesLabel": "Duration (minutes)",
+  "todayWastedTimeNoteHint": "Quick note (optional)",
+  "todayWastedTimeSaved": "Logged {minutes} min — reclaim the rest of your day",
+  "@todayWastedTimeSaved": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "todayWastedTimeLogListTitle": "Today's distractions",
+  "todayWastedTimeDeleted": "Entry deleted",
+  "wasteReasonTelegram": "Telegram",
+  "wasteReasonWhatsapp": "WhatsApp",
+  "wasteReasonYoutube": "YouTube",
+  "wasteReasonSocial": "Random browsing",
+  "wasteReasonDaydreaming": "Daydreaming",
+  "wasteReasonOther": "Other",
+
+  "closeDayTitle": "Close Day Check-in",
+  "closeDayProductivityPrompt": "Productivity Score (0 – 10)",
+  "closeDayAntiWastePrompt": "Anti-Waste Score (0 – 10)",
+  "closeDayHighlightHint": "Best thing today (optional)...",
+  "closeDayOffDaySwitch": "Mark today as Off Day / Sick day",
+  "closeDayCarryoverTomorrowSwitch": "Carry unfinished tasks to tomorrow automatically",
+  "closeDaySaveButton": "Save & Close Day",
+  "closeDaySavedSnackbar": "Daily check-in saved",
+
+  "absenceDialogTitle": "Welcome Back",
+  "absenceDialogBody": "You were away for {days} days. Count them as Off Days or missed days?",
+  "@absenceDialogBody": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "absenceMarkOffButton": "Count as Off Days",
+  "absenceMarkMissedButton": "Count as Missed",
+  "absenceResolvedOff": "Past days marked as Off Days",
+  "absenceResolvedMissed": "Past days marked as normal and recurring tasks generated",
+
+  "recurringTitle": "Recurring Tasks",
+  "recurringEmptyTitle": "No recurring templates yet",
+  "recurringEmptySubtitle": "Add daily habits (Adhkar, Quran, review) to appear automatically on chosen weekdays.",
+  "recurringAddButton": "New Recurring Task",
+  "recurringDialogTitle": "Create Recurring Task",
+  "recurringTitleHint": "Recurring task title",
+  "recurringDaysLabel": "Repeat on days",
+  "recurringSubtasksLabel": "Subtasks (1 level - optional)",
+  "recurringAddSubtaskHint": "Add a subtask step...",
+  "recurringAddSubtaskButton": "Add Step",
+  "recurringDeleted": "Recurring template deleted",
+  "recurringEveryDayLabel": "Every day",
+
+  "weekdayShortMon": "Mon",
+  "weekdayShortTue": "Tue",
+  "weekdayShortWed": "Wed",
+  "weekdayShortThu": "Thu",
+  "weekdayShortFri": "Fri",
+  "weekdayShortSat": "Sat",
+  "weekdayShortSun": "Sun",
+
+  "settingsTitle": "Settings",
+  "settingsLanguageSection": "Language & Direction",
+  "settingsLanguageArabic": "العربية (RTL)",
+  "settingsLanguageEnglish": "English (LTR)",
+  "settingsAppearanceSection": "Appearance & Theme",
+  "settingsDesignThemeSection": "Visual Theme (8 Directions)",
+  "settingsDayDefaultsSection": "Day & Accountability Defaults",
+  "settingsDayCutoffLabel": "Logical day cutoff hour",
+  "settingsDayCutoffHelper": "Records created before {hour}:00 count toward the previous day (applies to new records only).",
+  "@settingsDayCutoffHelper": {
+    "placeholders": {
+      "hour": { "type": "int" }
+    }
+  },
+  "settingsRecurringManageButton": "Manage Recurring Tasks",
+  "settingsThemeSystem": "System default",
+  "settingsThemeLight": "Light mode",
+  "settingsThemeDark": "Dark mode",
+  "settingsFoundationSection": "Technical Foundation Status",
+  "settingsDriftStatusTitle": "Local Database (Drift / SQLite)",
+  "settingsDriftStatusReady": "Ready locally — {count} tables (UTC timestamps)",
+  "@settingsDriftStatusReady": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "settingsSupabaseStatusTitle": "Supabase Sync & RLS",
+  "settingsSupabaseStatusPending": "Migration SQL (RLS + Indexes) prepared in repo, awaiting project connection",
+  "settingsAuthTitle": "Account & Auth (Email + Password)",
+  "settingsAuthSubtitle": "Enabled in Stage 3 once Supabase is connected — reads/writes work locally via Drift",
+  "settingsBackToDesignLab": "Back to Today",
+  "placeholderSectionTitle": "Coming in Upcoming Phases",
+  "placeholderChallengesBody": "Challenges (Heatmap + Streak) will be built in Stage 4.",
+  "placeholderAnalyticsBody": "Cumulative Analytics (Daily/Weekly/Monthly) will be built in Stage 4.",
+  "snackbarLanguageChanged": "Language updated immediately",
+  "snackbarTaskToggled": "Task status updated",
+  "snackbarDesignPreviewAction": "Saved locally",
+  "undoAction": "Undo",
+  "pomodoroPhase2Notice": "Pomodoro timer activates in the next focus stage",
+
+  "authSignInTitle": "Sign In to Sync",
+  "authSignUpTitle": "Create Account",
+  "authEmailLabel": "Email",
+  "authPasswordLabel": "Password",
+  "authSignInButton": "Sign In",
+  "authSignUpButton": "Sign Up",
+  "authSwitchToSignUp": "No account yet? Create one",
+  "authSwitchToSignIn": "Already have an account? Sign in",
+  "authSignOutButton": "Sign Out",
+  "authSignedInAs": "Signed in as: {email}",
+  "@authSignedInAs": {
+    "placeholders": {
+      "email": { "type": "String" }
+    }
+  },
+  "authOfflineGuestMode": "Local offline mode — your data is saved on this device",
+  "authSignInToSyncButton": "Sign In / Create Account",
+  "authCheckEmailConfirmation": "Account created — check your email if confirmation is required, or sign in.",
+
+  "syncSectionTitle": "Cloud Sync (Supabase)",
+  "syncNowButton": "Sync Now",
+  "syncingLabel": "Syncing...",
+  "syncPendingCount": "Pending local changes: {count}",
+  "@syncPendingCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "syncLastSyncedLabel": "Last synced: {time}",
+  "@syncLastSyncedLabel": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "syncNeverSyncedLabel": "Not synced yet",
+  "syncSuccessSnackbar": "Sync completed",
+  "syncErrorPrefix": "Sync failed: {error}",
+  "@syncErrorPrefix": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "settingsWeekStartLabel": "Week starts on",
+  "weekdayFullMon": "Monday",
+  "weekdayFullTue": "Tuesday",
+  "weekdayFullWed": "Wednesday",
+  "weekdayFullThu": "Thursday",
+  "weekdayFullFri": "Friday",
+  "weekdayFullSat": "Saturday",
+  "weekdayFullSun": "Sunday",
+
+  "onboardingStep1Title": "Welcome to Muhasabat Al-Nafs",
+  "onboardingStep1Subtitle": "Hold yourself gently accountable — a calm daily companion for tasks, notes, and reflection.",
+  "onboardingContinueOffline": "Continue offline for now",
+  "onboardingStep2Title": "Set Your Day & Week Rhythm",
+  "onboardingStep2Subtitle": "Choose your week start day and logical day cutoff hour (changeable anytime in Settings).",
+  "onboardingStep3Title": "Start With a Habit & Challenge (Optional)",
+  "onboardingStep3Subtitle": "Add a recurring daily task or challenge to kick off your Today view.",
+  "onboardingFirstRecurringHint": "Daily recurring task (optional, e.g. Morning Adhkar)",
+  "onboardingFirstChallengeHint": "First 30-day challenge (optional, e.g. No social media while studying)",
+  "onboardingNextButton": "Next",
+  "onboardingBackButton": "Back",
+  "onboardingFinishButton": "Get Started",
+
+  "challengesEmptyTitle": "No challenges yet",
+  "challengesEmptySubtitle": "Create a time-bound challenge, rate daily commitment 0–10, and track your heatmap & streak.",
+  "challengesAddButton": "New Challenge",
+  "challengesDialogTitle": "Create Challenge",
+  "challengesTitleHint": "e.g. 4 hours of focused study daily",
+  "challengesDurationDaysLabel": "Duration (days)",
+  "challengesThresholdLabel": "Streak threshold (0 – 10)",
+  "challengesAverageLabel": "Average: {avg}",
+  "@challengesAverageLabel": {
+    "placeholders": {
+      "avg": { "type": "String" }
+    }
+  },
+  "challengesExtendButton": "Extend (+7 days)",
+  "challengesExtendedSnackbar": "Challenge extended by 7 days",
+  "challengesRateTodayTitle": "Rate Today ({date})",
+  "@challengesRateTodayTitle": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "challengesLowScoreReasonHint": "What caused a lower score today? (optional)",
+  "challengesSaveRatingButton": "Save Rating",
+  "challengesRatingSaved": "Challenge rating saved",
+  "challengesHeatmapTitle": "Daily Commitment Heatmap",
+  "challengesChartTitle": "Score Trend",
+  "challengesDeleted": "Challenge deleted",
+  "challengesActiveStatus": "Active",
+  "challengesPausedStatus": "Paused",
+
+  "analyticsPeriodToday": "Today",
+  "analyticsPeriodWeek": "Week",
+  "analyticsPeriodMonth": "Month",
+  "analyticsPeriodCustom": "Custom",
+  "analyticsCumulativeCompletion": "Cumulative Completion",
+  "analyticsAvgProductivity": "Avg Productivity",
+  "analyticsAvgAntiWaste": "Avg Time Guard",
+  "analyticsOffDaysExcluded": "Excluded Off Days: {count}",
+  "@analyticsOffDaysExcluded": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "analyticsDailyChartTitle": "Daily Completion in Period",
+  "analyticsWasteSectionTitle": "Time Thieves Analysis",
+  "analyticsPeakHourTitle": "Peak Distraction Hour",
+  "analyticsPeakHourValue": "{hourLabel} ({minutes}m)",
+  "@analyticsPeakHourValue": {
+    "placeholders": {
+      "hourLabel": { "type": "String" },
+      "minutes": { "type": "int" }
+    }
+  },
+  "analyticsNoWasteData": "No wasted time logged in this period — great focus!",
+  "analyticsYearlyHeatmapTitle": "Productivity Heatmap (Last 26 Weeks)",
+  "analyticsSelectRangeTooltip": "Pick date range",
+
+  "navHub": "Hub",
+  "navSearchTooltip": "Search",
+  "navSettingsTooltip": "Settings",
+
+  "todayStatRemaining": "Remaining",
+  "todayStatCompleted": "Completed",
+  "todayStatFocusTime": "Focus Time",
+  "todayStatWasteTime": "Wasted",
+  "todayNetFocusLabel": "Net Focus: {percent}%",
+  "@todayNetFocusLabel": {
+    "placeholders": {
+      "percent": { "type": "int" }
+    }
+  },
+  "todayQuickAddHint": "Add a task...",
+  "todayTasksCountAndEstimate": "Tasks ({count}) · {minutes}m est",
+  "@todayTasksCountAndEstimate": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "minutes": { "type": "int" }
+    }
+  },
+  "todayOverdueSectionTitle": "Overdue ({count})",
+  "@todayOverdueSectionTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "todayHideCompleted": "Hide Completed ({count})",
+  "@todayHideCompleted": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "todayShowCompleted": "Show Completed ({count})",
+  "@todayShowCompleted": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "todayFrozenBanner": "This day is frozen — its tasks and dates cannot be edited.",
+  "todayReopenDayButton": "Reopen Day",
+  "todayReopenWarningTitle": "Reopen Frozen Day",
+  "todayReopenWarningBody": "This day was closed earlier. Reopening within 48 hours lets you edit tasks and immediately recalculates daily stats.",
+  "todayReopenSuccess": "Day reopened and stats recalculated",
+  "todayFrozenErrorSnackbar": "Day is frozen — use Carry Over to Today to finish overdue tasks",
+  "todayEditTaskTitle": "Edit Task",
+  "todayEstimatedMinutesLabel": "Est. (min)",
+  "todayCustomPomodoroLabel": "Pomodoro (min)",
+  "todayPriorityLabel": "Priority (visual ordering only)",
+  "todayPriorityNone": "None",
+  "todayPriorityLow": "Low",
+  "todayPriorityMedium": "Medium",
+  "todayPriorityHigh": "High",
+  "todayTaskNoteHint": "Task note (up to 2000 chars)...",
+  "todayProjectLabel": "Project / Subject",
+  "todayNoProject": "No project",
+  "todayCarrySingleToToday": "Carry to Today",
+
+  "hubTitle": "Tasks Hub",
+  "hubSmartListsTitle": "Smart Lists",
+  "hubSmartToday": "Today",
+  "hubSmartUpcoming": "Upcoming",
+  "hubSmartInbox": "Inbox",
+  "hubSmartCompleted": "Completed",
+  "hubRecurringTitle": "Recurring Tasks",
+  "hubProjectsTitle": "Projects & Study Subjects",
+  "hubAddProjectButton": "New Project",
+  "hubShowArchivedProjects": "Show Archived",
+  "hubProjectsEmpty": "No projects yet — add study subjects to track focus time.",
+  "hubProjectArchiveAction": "Archive",
+  "hubProjectUnarchiveAction": "Unarchive",
+  "hubProjectArchivedBadge": "Archived",
+  "hubProjectStats": "{incomplete} left · {estMin}m est · {focusMin}m focus",
+  "@hubProjectStats": {
+    "placeholders": {
+      "incomplete": { "type": "int" },
+      "estMin": { "type": "int" },
+      "focusMin": { "type": "int" }
+    }
+  },
+  "hubProjectNameHint": "Project or subject name (e.g. Pharmacology)",
+  "hubProjectColorLabel": "Color",
+  "hubProjectIconLabel": "Icon",
+
+  "inboxTitle": "Inbox",
+  "inboxAddHint": "+ Add an undated task or idea...",
+  "inboxEmptyTitle": "Inbox is empty",
+  "inboxEmptySubtitle": "Capture undated tasks here and schedule them to a day when ready.",
+  "inboxScheduleToDayAction": "Schedule to Day",
+  "inboxScheduleTodayAction": "Schedule Today",
+  "inboxScheduledSnackbar": "Scheduled to {date} and archived from Inbox",
+  "@inboxScheduledSnackbar": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "upcomingEmpty": "No upcoming scheduled tasks.",
+  "completedEmpty": "No completed tasks yet.",
+
+  "timerScreenTitle": "Focus Timer",
+  "timerSelectTaskPrompt": "Select a task...",
+  "timerStartFocus": "Start Focus",
+  "timerPause": "Pause",
+  "timerResume": "Resume",
+  "timerFinishSave": "Finish & Save",
+  "timerDiscard": "Discard",
+  "timerModeLabel": "Mode",
+  "timerModeCountdown": "Countdown",
+  "timerModeStopwatch": "Stopwatch",
+  "timerPresetsLabel": "Presets",
+  "timerCustomDurationLabel": "Custom duration ({minutes} min)",
+  "@timerCustomDurationLabel": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "timerManualSessionButton": "Add Manual Session",
+  "timerManualSessionTitle": "Log Manual Focus Session",
+  "timerManualDurationMinutes": "Duration (minutes)",
+  "timerManualDateLabel": "Date",
+  "timerManualSaved": "Manual session logged ({minutes} min)",
+  "@timerManualSaved": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "timerSwitchTaskTitle": "Select / Switch Task",
+  "timerSwitchTaskNotice": "Switching task mid-session saves elapsed time and starts a consecutive session on the new task.",
+  "timerFinishedTitle": "Great focus! Session completed",
+  "timerStartAnother": "Start Another",
+  "timerCloseButton": "Close",
+  "timerMinimizeTooltip": "Minimize timer",
+  "timerPartialSaveTitle": "Save Partial Session",
+  "timerPartialSaveBody": "{minutes} focus min will be logged (not counted as a completed Pomodoro). Was this an interruption?",
+  "@timerPartialSaveBody": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "timerInterruptionReasonLabel": "Interruption reason (optional — logs to Time Waste)",
+  "timerInterruptionSkip": "Save Focus Only",
+  "timerInterruptionSaveWithWaste": "Save + Log Waste",
+  "timerRecoveryBanner": "Unfinished session ({minutes} min) — save or discard?",
+  "@timerRecoveryBanner": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "timerRecoverySave": "Save {minutes}m",
+  "@timerRecoverySave": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "timerRecoveryDiscard": "Discard",
+
+  "analyticsFocusSummaryTitle": "Focus & Projects Summary",
+  "analyticsTotalFocusHours": "Total Focus",
+  "analyticsCompletedPomodoros": "{count} completed pomodoros",
+  "@analyticsCompletedPomodoros": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "analyticsNetFocusRatio": "Net Focus",
+  "analyticsProjectDonutTitle": "Project Time Distribution",
+  "analyticsNoFocusData": "No focus sessions recorded in this period.",
+  "analyticsUnassignedProject": "General / Unassigned",
+  "analyticsMinutesUnit": "{minutes}m",
+  "@analyticsMinutesUnit": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+
+  "syncSchemaOutdatedError": "Please update the app — server schema version is newer than this client.",
+  "settingsBackupSectionTitle": "Backup & Diagnostics",
+  "settingsCreateBackupButton": "Local Backup (JSON + SQLite)",
+  "settingsBackupCreated": "Backup saved to: {path}",
+  "@settingsBackupCreated": {
+    "placeholders": {
+      "path": { "type": "String" }
+    }
+  },
+  "settingsDiagnosticsTitle": "Sync & DB Diagnostics",
+  "settingsDiagnosticsDbSize": "Drift DB size: {size}",
+  "@settingsDiagnosticsDbSize": {
+    "placeholders": {
+      "size": { "type": "String" }
+    }
+  },
+  "settingsDiagnosticsStaleWarning": "Warning: 5+ days since last sync!",
+
+  "searchTitle": "Search Tasks & Notes",
+  "searchHint": "Search titles, notes, or #tags...",
+  "searchEmptyPrompt": "Type to search across tasks, notes, and inbox.",
+  "searchNoResults": "No matching results found.",
+
+  "compactModeTimerTab": "Timer",
+  "compactModeTasksTab": "Tasks",
+
+  "timerSessionSavedSnackbar": "Focus session saved",
+  "timerDiscardConfirmTitle": "Discard focus session?",
+  "timerDiscardConfirmBody": "Elapsed time for this session will be discarded without saving.",
+  "timerManualPickTimeButton": "Change start time",
+  "timerMinutesInputLabel": "Minutes",
+
+  "todayRescheduleLabel": "Reschedule",
+  "todayRescheduleToday": "Today",
+  "todayRescheduleTomorrow": "Tomorrow",
+  "todayRescheduleNextWeek": "In 7 days",
+  "todayReschedulePickDate": "Pick date",
+
+  "analyticsPeriodWasteSummary": "Time lost in period: {minutes} min",
+  "@analyticsPeriodWasteSummary": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "analyticsHoursMinutesUnit": "{hours}h {minutes}m",
+  "@analyticsHoursMinutesUnit": {
+    "placeholders": {
+      "hours": { "type": "int" },
+      "minutes": { "type": "int" }
+    }
+  },
+  "analyticsLegendCompleted": "Completion",
+  "analyticsLegendOffDay": "Off Day",
+  "analyticsHeatmapLegendLow": "Less",
+  "analyticsHeatmapLegendHigh": "More",
+
+  "settingsPomodoroSectionTitle": "Pomodoro Timer Defaults",
+  "settingsPomodoroFocusMin": "Default focus duration (min)",
+  "settingsShortBreakMin": "Short break (min)",
+  "settingsLongBreakMin": "Long break (min)",
+  "settingsAutoStartBreak": "Auto-start break",
+  "settingsAutoStartPomodoro": "Auto-start focus",
+  "settingsDisableBreaks": "Disable breaks",
+
+  "todayMoveOldOverdueButton": "Move >7d to Inbox",
+  "todayMoveOldOverdueDone": "Moved {count} old overdue tasks to Inbox",
+  "@todayMoveOldOverdueDone": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "syncBannerSyncNow": "Sync now",
+  "syncTooltipSynced": "Cloud synced",
+  "syncTooltipPending": "{count} changes waiting to sync",
+  "@syncTooltipPending": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "syncTooltipSyncing": "Syncing...",
+  "syncTooltipError": "Sync error — tap to retry"
+}

@@ -1,0 +1,622 @@
+{
+  "@@locale": "ar",
+  "appTitle": "محاسبة النفس",
+  "navToday": "اليوم",
+  "navChallenges": "التحديات",
+  "navAnalytics": "التحليل",
+  "navMore": "المزيد",
+  "languageShortAr": "AR",
+  "languageShortEn": "EN",
+  "languageToggleTooltip": "تبديل اللغة (عربي / إنجليزي)",
+  "themeModeToggleTooltip": "تبديل الوضع الفاتح / الداكن",
+  "designLabBannerTitle": "مختبر التصميم (Design Lab)",
+  "designLabBannerSubtitle": "اختر من 8 اتجاهات بصرية على شاشة اليوم باللغتين والوضعين الفاتح والداكن",
+  "designLabSelectDirection": "الاتجاه التصميمي",
+  "designLabLightMode": "فاتح",
+  "designLabDarkMode": "داكن",
+  "designLabFontLabel": "الخط",
+  "designLabDensityLabel": "الكثافة",
+  "designLabRadiusLabel": "الزوايا",
+  "designLabStyleLabel": "الطابع",
+  "designLabPreviewOnlyNotice": "معاينة المرحلة 1 — بيانات تجريبية لاختيار التصميم",
+  "designLabOpenSettings": "الإعدادات والأساس",
+  "designLabHidePanel": "طي شريط المختبر",
+  "designLabShowPanel": "عرض شريط المختبر",
+
+  "dir1Name": "١. السكينة الورقية",
+  "dir1Tagline": "دافئ · هادئ · ورق ومِداد",
+  "dir2Name": "٢. واحة التركيز",
+  "dir2Tagline": "أخضر زمردي · متزن · مريح للعين",
+  "dir3Name": "٣. الأفق الحاد",
+  "dir3Tagline": "هندسي · أزرق صافي · عالي الوضوح",
+  "dir4Name": "٤. الليل الحِبري",
+  "dir4Tagline": "تباين عميق · لمسات كهرمانية · مركّز",
+  "dir5Name": "٥. النبض الرياضي",
+  "dir5Tagline": "حيوي · مؤشرات جريئة · طاقة إنجاز",
+  "dir6Name": "٦. الطين والحجر",
+  "dir6Tagline": "ترابي ناعم · بطاقات مستديرة · عضوي",
+  "dir7Name": "٧. الدفتر المدمج",
+  "dir7Tagline": "كثافة عالية · سطور واضحة · عملي للديسكتوب",
+  "dir8Name": "٨. الزمرد والذهب",
+  "dir8Tagline": "كلاسيكي حديث · تدرج هادئ · وقور",
+
+  "todayHeaderDateSample": "الجمعة، ١١ ديسمبر ٢٠٢٦",
+  "todayHeaderHijriSample": "١ رجب ١٤٤٨ هـ",
+  "todayStreakLabel": "{count} يوم متواصل",
+  "@todayStreakLabel": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "todayProgressRingLabel": "نسبة الإنجاز",
+  "todayTasksSummary": "{done} من {total} مهام ورقية",
+  "@todayTasksSummary": {
+    "placeholders": {
+      "done": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "todayQuickScoresTitle": "مؤشرات اليوم",
+  "todayProductivityLabel": "الإنتاجية",
+  "todayAntiWasteLabel": "حفظ الوقت",
+  "todayHighlightLabel": "أحسن حاجة النهارده",
+  "todayHighlightSample": "أنهيت تلخيص فصل الخوارزميات دون فتح تليجرام أثناء الجلسة.",
+  "todayTasksSectionTitle": "مهام اليوم",
+  "todayAddTaskButton": "مهمة جديدة",
+  "todayWastedTimeButton": "ضيّعت وقت",
+  "todayCloseDayButton": "إغلاق اليوم",
+  "todayStartPomodoro": "ابدأ بومودورو",
+  "todayRecurringBadge": "متكررة",
+  "todayCarriedOverBadge": "مرحّلة من أمس",
+  "todaySubtasksProgress": "{done}/{total} فرعية",
+  "@todaySubtasksProgress": {
+    "placeholders": {
+      "done": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+
+  "sampleTask1Title": "أذكار الصباح وورد القرآن",
+  "sampleTask2Title": "مذاكرة مادة الشبكات — الفصل الرابع",
+  "sampleTask2Sub1": "قراءة الملخص وحل أسئلة الفهم",
+  "sampleTask2Sub2": "تطبيق عملي على بروتوكول TCP",
+  "sampleTask2Sub3": "مراجعة البطاقات السريعة",
+  "sampleTask3Title": "مراجعة مسألة برمجية من أمس",
+  "sampleTask4Title": "ترتيب خطة الغد قبل النوم",
+
+  "todayNotesTitle": "ملاحظات اليوم المرقّمة",
+  "todayInsertTimeButton": "إدراج الوقت",
+  "todayAutoSavedLabel": "محفوظ تلقائياً",
+  "todayNotesHint": "اكتب ملاحظاتك هنا... يتم الترقيم تلقائياً مع كل سطر جديد (مثال: 1. ...)",
+  "sampleNotesContent": "1. [09:10 AM] بدأت جلسة المذاكرة الأولى بصفاء ذهن.\n2. [11:25 AM] لاحظت تشتتاً سريعاً نحو #تليجرام وتم تداركه بعد 10 دقائق.\n3. [04:15 PM] إغلاق إشعارات الهاتف ضاعف التركيز.",
+
+  "todayTimeWasteSummary": "الوقت المهدر اليوم: {minutes} دقيقة",
+  "@todayTimeWasteSummary": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "todayTimeWasteSampleReason": "تليجرام · 15 د",
+
+  "todayOffDayBadge": "يوم إجازة",
+  "todayMarkOffDay": "تحويل ليوم إجازة",
+  "todayResumeNormalDay": "العودة ليوم عادي",
+  "todayOffDayBanner": "اليوم مسجّل كإجازة — لا يكسر الـ Streak ويُستثنى من النسب.",
+  "todayEmptyTasksTitle": "ما عندك مهام اليوم بعد",
+  "todayEmptyTasksSubtitle": "أضف أول مهمة ليومك أو أنشئ مهام متكررة تظهر تلقائياً.",
+  "todayCarryoverBannerTitle": "لديك {count} مهام غير منجزة من يوم {date}",
+  "@todayCarryoverBannerTitle": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "date": { "type": "String" }
+    }
+  },
+  "todayCarryoverButton": "ترحيل لليوم",
+  "todayCarryoverDone": "تم ترحيل {count} مهام إلى {date}",
+  "@todayCarryoverDone": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "date": { "type": "String" }
+    }
+  },
+  "todayCarryoverSingleAction": "ترحيل للغد",
+  "todayCarryoverSingleDone": "تم ترحيل المهمة إلى الغد",
+  "todayCarryoverAlreadyExists": "المهمة مرحّلة بالفعل لهذا اليوم",
+  "todayDeleteTaskTooltip": "حذف المهمة",
+  "todayAddSubtaskTooltip": "إضافة مهمة فرعية",
+  "todayTaskDeleted": "تم حذف المهمة",
+  "todayAddTaskDialogTitle": "مهمة جديدة لليوم",
+  "todayAddSubtaskDialogTitle": "مهمة فرعية جديدة",
+  "todayTaskTitleHint": "مثال: مراجعة الفصل الخامس...",
+  "saveAction": "حفظ",
+  "cancelAction": "إلغاء",
+  "addAction": "إضافة",
+
+  "todayQuickCaptureButton": "كتابة سريعة",
+  "todayQuickCaptureTitle": "التقاط ملاحظة سريعة",
+  "todayQuickCaptureHint": "تُضاف فوراً كسطر مرقّم في نهاية ملاحظات اليوم...",
+  "todayQuickCaptureSaved": "تمت إضافة السطر إلى ملاحظات اليوم",
+  "todayNotesSavingLabel": "جارٍ الحفظ...",
+  "todayNotesTagsTitle": "الوسوم المستخرجة:",
+  "todayNotRatedYet": "غير مقيّم",
+
+  "todayWastedTimeSheetTitle": "تسجيل تضييع وقت",
+  "todayWastedTimeReasonLabel": "السبب",
+  "todayWastedTimeMinutesLabel": "المدة (بالدقائق)",
+  "todayWastedTimeNoteHint": "ملاحظة سريعة (اختياري)",
+  "todayWastedTimeSaved": "تم تسجيل {minutes} دقيقة — تدارك ما تبقى من يومك",
+  "@todayWastedTimeSaved": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "todayWastedTimeLogListTitle": "سجل التشتت اليوم",
+  "todayWastedTimeDeleted": "تم حذف السجل",
+  "wasteReasonTelegram": "تليجرام",
+  "wasteReasonWhatsapp": "واتساب",
+  "wasteReasonYoutube": "يوتيوب",
+  "wasteReasonSocial": "تصفح عشوائي",
+  "wasteReasonDaydreaming": "سرحان",
+  "wasteReasonOther": "أخرى",
+
+  "closeDayTitle": "إغلاق اليوم والمحاسبة",
+  "closeDayProductivityPrompt": "درجة الإنتاجية (0 – 10)",
+  "closeDayAntiWastePrompt": "عدم تضييع الوقت (0 – 10)",
+  "closeDayHighlightHint": "أحسن حاجة النهارده (اختياري)...",
+  "closeDayOffDaySwitch": "احتساب اليوم كإجازة / مرض (Off Day)",
+  "closeDayCarryoverTomorrowSwitch": "ترحيل المهام غير المنجزة إلى الغد تلقائياً",
+  "closeDaySaveButton": "حفظ وإغلاق اليوم",
+  "closeDaySavedSnackbar": "تم حفظ تقييم اليوم بنجاح",
+
+  "absenceDialogTitle": "أهلاً بعودتك",
+  "absenceDialogBody": "غبت {days} أيام. تحسبهم إجازة (Off Days) أم تقصير؟",
+  "@absenceDialogBody": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "absenceMarkOffButton": "احتسابها إجازة (Off Days)",
+  "absenceMarkMissedButton": "احتسابها تقصير",
+  "absenceResolvedOff": "تم تسجيل الأيام الفائتة كإجازة",
+  "absenceResolvedMissed": "تم تسجيل الأيام الفائتة وتوليد مهامها المتكررة",
+
+  "recurringTitle": "المهام المتكررة",
+  "recurringEmptyTitle": "لا توجد مهام متكررة بعد",
+  "recurringEmptySubtitle": "أضف مهامك اليومية الثابتة (ورد، أذكار، مراجعة) لتظهر تلقائياً في أيامها المحددة.",
+  "recurringAddButton": "مهمة متكررة جديدة",
+  "recurringDialogTitle": "إنشاء مهمة متكررة",
+  "recurringTitleHint": "عنوان المهمة المتكررة",
+  "recurringDaysLabel": "أيام التكرار",
+  "recurringSubtasksLabel": "مهام فرعية (مستوى واحد - اختياري)",
+  "recurringAddSubtaskHint": "اكتب خطوة فرعية...",
+  "recurringAddSubtaskButton": "إضافة خطوة",
+  "recurringDeleted": "تم حذف المهمة المتكررة",
+  "recurringEveryDayLabel": "يومياً",
+
+  "weekdayShortMon": "إث",
+  "weekdayShortTue": "ثل",
+  "weekdayShortWed": "أر",
+  "weekdayShortThu": "خم",
+  "weekdayShortFri": "جم",
+  "weekdayShortSat": "سب",
+  "weekdayShortSun": "أح",
+
+  "settingsTitle": "الإعدادات",
+  "settingsLanguageSection": "اللغة والاتجاه",
+  "settingsLanguageArabic": "العربية (RTL)",
+  "settingsLanguageEnglish": "English (LTR)",
+  "settingsAppearanceSection": "المظهر والثيم",
+  "settingsDesignThemeSection": "السمة البصرية (8 اتجاهات)",
+  "settingsDayDefaultsSection": "إعدادات اليوم والمحاسبة",
+  "settingsDayCutoffLabel": "ساعة بداية اليوم الجديد",
+  "settingsDayCutoffHelper": "السجلات المنشأة قبل الساعة {hour}:00 تُحسب لليوم السابق (تطبّق على السجلات الجديدة فقط).",
+  "@settingsDayCutoffHelper": {
+    "placeholders": {
+      "hour": { "type": "int" }
+    }
+  },
+  "settingsRecurringManageButton": "إدارة المهام المتكررة",
+  "settingsThemeSystem": "حسب النظام",
+  "settingsThemeLight": "الوضع الفاتح",
+  "settingsThemeDark": "الوضع الداكن",
+  "settingsFoundationSection": "حالة الأساس التقني",
+  "settingsDriftStatusTitle": "قاعدة البيانات المحلية (Drift / SQLite)",
+  "settingsDriftStatusReady": "جاهزة ومتصلة محلياً — {count} جداول (التوقيتات UTC)",
+  "@settingsDriftStatusReady": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "settingsSupabaseStatusTitle": "مزامنة Supabase و RLS",
+  "settingsSupabaseStatusPending": "ملف الهجرة (SQL + RLS + Indexes) جاهز في المستودع بانتظار ربط المشروع",
+  "settingsAuthTitle": "الحساب والمصادقة (Email + Password)",
+  "settingsAuthSubtitle": "تُفعّل في المرحلة 3 بعد ربط Supabase — القراءة والكتابة تعمل محلياً من Drift",
+  "settingsBackToDesignLab": "العودة لليوم",
+  "placeholderSectionTitle": "قيد البناء في المراحل القادمة",
+  "placeholderChallengesBody": "ستُبنى شاشة التحديات (Heatmap + Streak) في المرحلة 4.",
+  "placeholderAnalyticsBody": "ستُبنى شاشة التحليل التراكمي (يومي/أسبوعي/شهري) في المرحلة 4.",
+  "snackbarLanguageChanged": "تم تغيير اللغة فوراً",
+  "snackbarTaskToggled": "تم تحديث حالة المهمة",
+  "snackbarDesignPreviewAction": "تم الحفظ محلياً",
+  "undoAction": "تراجع",
+  "pomodoroPhase2Notice": "مؤقت Pomodoro يُفعّل في المرحلة القادمة (Phase 2 / الخطوة 5)",
+
+  "authSignInTitle": "تسجيل الدخول للمزامنة",
+  "authSignUpTitle": "إنشاء حساب جديد",
+  "authEmailLabel": "البريد الإلكتروني",
+  "authPasswordLabel": "كلمة المرور",
+  "authSignInButton": "دخول",
+  "authSignUpButton": "إنشاء حساب",
+  "authSwitchToSignUp": "ليس لديك حساب؟ أنشئ حساباً",
+  "authSwitchToSignIn": "لديك حساب بالفعل؟ سجّل الدخول",
+  "authSignOutButton": "تسجيل الخروج",
+  "authSignedInAs": "متصل بالحساب: {email}",
+  "@authSignedInAs": {
+    "placeholders": {
+      "email": { "type": "String" }
+    }
+  },
+  "authOfflineGuestMode": "وضع محلي بدون حساب — بياناتك محفوظة على جهازك",
+  "authSignInToSyncButton": "تسجيل الدخول / إنشاء حساب",
+  "authCheckEmailConfirmation": "تم إنشاء الحساب — تأكد من بريدك الإلكتروني إذا كان التأكيد مفعلاً، أو سجّل الدخول.",
+
+  "syncSectionTitle": "المزامنة السحابية (Supabase)",
+  "syncNowButton": "مزامنة الآن",
+  "syncingLabel": "جارٍ المزامنة...",
+  "syncPendingCount": "تعديلات بانتظار الرفع: {count}",
+  "@syncPendingCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "syncLastSyncedLabel": "آخر مزامنة: {time}",
+  "@syncLastSyncedLabel": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "syncNeverSyncedLabel": "لم تتم المزامنة بعد",
+  "syncSuccessSnackbar": "تمت المزامنة بنجاح",
+  "syncErrorPrefix": "تعذرت المزامنة: {error}",
+  "@syncErrorPrefix": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "settingsWeekStartLabel": "بداية الأسبوع",
+  "weekdayFullMon": "الإثنين",
+  "weekdayFullTue": "الثلاثاء",
+  "weekdayFullWed": "الأربعاء",
+  "weekdayFullThu": "الخميس",
+  "weekdayFullFri": "الجمعة",
+  "weekdayFullSat": "السبت",
+  "weekdayFullSun": "الأحد",
+
+  "onboardingStep1Title": "أهلاً بك في محاسبة النفس",
+  "onboardingStep1Subtitle": "حاسبوا أنفسكم قبل أن تحاسبوا — أداة يومية هادئة للمهام والملاحظات والمحاسبة.",
+  "onboardingContinueOffline": "المتابعة محلياً بدون حساب حالياً",
+  "onboardingStep2Title": "ضبط إيقاع يومك وأسبوعك",
+  "onboardingStep2Subtitle": "اختر بداية الأسبوع وساعة بداية اليوم الجديد (يمكنك تعديلها لاحقاً من الإعدادات).",
+  "onboardingStep3Title": "ابدأ بأول عادة وتحدٍّ (اختياري)",
+  "onboardingStep3Subtitle": "أضف مهمة متكررة يومية أو تحدياً لتظهر مباشرة في يومك.",
+  "onboardingFirstRecurringHint": "مهمة متكررة يومية (اختياري، مثل: أذكار الصباح)",
+  "onboardingFirstChallengeHint": "أول تحدٍّ 30 يوماً (اختياري، مثل: بلا سوشيال أثناء المذاكرة)",
+  "onboardingNextButton": "التالي",
+  "onboardingBackButton": "السابق",
+  "onboardingFinishButton": "ابدأ الآن",
+
+  "challengesEmptyTitle": "لا توجد تحديات بعد",
+  "challengesEmptySubtitle": "أنشئ تحدياً بمدة محددة وتابع التزامك يومياً من 0 إلى 10 مع خريطة الألوان والـ Streak.",
+  "challengesAddButton": "تحدٍّ جديد",
+  "challengesDialogTitle": "إنشاء تحدٍّ جديد",
+  "challengesTitleHint": "مثال: الالتزام بـ 4 ساعات تركيز يومياً",
+  "challengesDurationDaysLabel": "مدة التحدي (أيام)",
+  "challengesThresholdLabel": "حد احتساب الـ Streak (0 – 10)",
+  "challengesAverageLabel": "المتوسط: {avg}",
+  "@challengesAverageLabel": {
+    "placeholders": {
+      "avg": { "type": "String" }
+    }
+  },
+  "challengesExtendButton": "تمديد (+7 أيام)",
+  "challengesExtendedSnackbar": "تم تمديد التحدي 7 أيام إضافية",
+  "challengesRateTodayTitle": "تقييم اليوم ({date})",
+  "@challengesRateTodayTitle": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "challengesLowScoreReasonHint": "ما السبب وراء انخفاض التقييم اليوم؟ (اختياري)",
+  "challengesSaveRatingButton": "حفظ التقييم",
+  "challengesRatingSaved": "تم حفظ تقييم التحدي",
+  "challengesHeatmapTitle": "خريطة الالتزام اليومي",
+  "challengesChartTitle": "تغيّر الدرجة عبر الأيام",
+  "challengesDeleted": "تم حذف التحدي",
+  "challengesActiveStatus": "نشط",
+  "challengesPausedStatus": "متوقف",
+
+  "analyticsPeriodToday": "اليوم",
+  "analyticsPeriodWeek": "الأسبوع",
+  "analyticsPeriodMonth": "الشهر",
+  "analyticsPeriodCustom": "فترة مخصصة",
+  "analyticsCumulativeCompletion": "الإنجاز التراكمي",
+  "analyticsAvgProductivity": "متوسط الإنتاجية",
+  "analyticsAvgAntiWaste": "متوسط حفظ الوقت",
+  "analyticsOffDaysExcluded": "أيام الإجازة المستثناة: {count}",
+  "@analyticsOffDaysExcluded": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "analyticsDailyChartTitle": "تقدم الأيام في الفترة",
+  "analyticsWasteSectionTitle": "تحليل لصوص الوقت",
+  "analyticsPeakHourTitle": "أخطر ساعة في يومك",
+  "analyticsPeakHourValue": "الساعة {hourLabel} ({minutes} د)",
+  "@analyticsPeakHourValue": {
+    "placeholders": {
+      "hourLabel": { "type": "String" },
+      "minutes": { "type": "int" }
+    }
+  },
+  "analyticsNoWasteData": "لا توجد دقائق مهدرة مسجلة في هذه الفترة — أحسنت!",
+  "analyticsYearlyHeatmapTitle": "خريطة الإنتاجية (آخر 26 أسبوعاً)",
+  "analyticsSelectRangeTooltip": "اختيار نطاق تواريخ",
+
+  "navHub": "البوابة",
+  "navSearchTooltip": "بحث",
+  "navSettingsTooltip": "الإعدادات",
+
+  "todayStatRemaining": "متبقٍ",
+  "todayStatCompleted": "منجز",
+  "todayStatFocusTime": "وقت التركيز",
+  "todayStatWasteTime": "وقت التضييع",
+  "todayNetFocusLabel": "صافي التركيز: {percent}%",
+  "@todayNetFocusLabel": {
+    "placeholders": {
+      "percent": { "type": "int" }
+    }
+  },
+  "todayQuickAddHint": "أضف مهمة لليوم...",
+  "todayTasksCountAndEstimate": "المهام ({count}) · {minutes} د مقدّرة",
+  "@todayTasksCountAndEstimate": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "minutes": { "type": "int" }
+    }
+  },
+  "todayOverdueSectionTitle": "مهام متأخرة ({count})",
+  "@todayOverdueSectionTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "todayHideCompleted": "إخفاء المنجزة ({count})",
+  "@todayHideCompleted": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "todayShowCompleted": "عرض المنجزة ({count})",
+  "@todayShowCompleted": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "todayFrozenBanner": "هذا اليوم مجمّد — لا يمكن تعديل مهامه أو تواريخها.",
+  "todayReopenDayButton": "إعادة فتح اليوم",
+  "todayReopenWarningTitle": "إعادة فتح يوم مجمّد",
+  "todayReopenWarningBody": "تم إغلاق هذا اليوم سابقاً. إعادة فتحه خلال 48 ساعة ستسمح بتعديل المهام وإعادة حساب إحصائياته فوراً.",
+  "todayReopenSuccess": "تمت إعادة فتح اليوم وتحديث الإحصائيات",
+  "todayFrozenErrorSnackbar": "اليوم مجمّد — استخدم الترحيل لليوم لإنجاز المهام المتأخرة",
+  "todayEditTaskTitle": "تعديل المهمة",
+  "todayEstimatedMinutesLabel": "التقدير (د)",
+  "todayCustomPomodoroLabel": "بومودورو (د)",
+  "todayPriorityLabel": "الأولوية (للترتيب البصري فقط)",
+  "todayPriorityNone": "عادية",
+  "todayPriorityLow": "منخفضة",
+  "todayPriorityMedium": "متوسطة",
+  "todayPriorityHigh": "عالية",
+  "todayTaskNoteHint": "ملاحظة على المهمة (حتى 2000 حرف)...",
+  "todayProjectLabel": "المشروع / المادة",
+  "todayNoProject": "بدون مشروع",
+  "todayCarrySingleToToday": "ترحيل لليوم",
+
+  "hubTitle": "البوابة",
+  "hubSmartListsTitle": "القوائم الذكية",
+  "hubSmartToday": "اليوم",
+  "hubSmartUpcoming": "القادمة",
+  "hubSmartInbox": "صندوق الوارد",
+  "hubSmartCompleted": "المكتملة",
+  "hubRecurringTitle": "المهام المتكررة",
+  "hubProjectsTitle": "المشاريع ومواد المذاكرة",
+  "hubAddProjectButton": "مشروع جديد",
+  "hubShowArchivedProjects": "عرض المؤرشفة",
+  "hubProjectsEmpty": "لا توجد مشاريع بعد — أضف مواد المذاكرة لتتبع ساعاتها.",
+  "hubProjectArchiveAction": "أرشفة",
+  "hubProjectUnarchiveAction": "إلغاء الأرشفة",
+  "hubProjectArchivedBadge": "مؤرشف",
+  "hubProjectStats": "{incomplete} متبقية · {estMin} د مقدّرة · {focusMin} د تركيز",
+  "@hubProjectStats": {
+    "placeholders": {
+      "incomplete": { "type": "int" },
+      "estMin": { "type": "int" },
+      "focusMin": { "type": "int" }
+    }
+  },
+  "hubProjectNameHint": "اسم المشروع أو المادة (مثل: الفارماكولوجي)",
+  "hubProjectColorLabel": "اللون",
+  "hubProjectIconLabel": "الأيقونة",
+
+  "inboxTitle": "صندوق الوارد (Inbox)",
+  "inboxAddHint": "+ أضف فكرة أو مهمة غير مؤرخة...",
+  "inboxEmptyTitle": "صندوق الوارد فارغ",
+  "inboxEmptySubtitle": "أضف المهام غير المؤرخة هنا ثم جدولها إلى أي يوم عندما يحين وقتها.",
+  "inboxScheduleToDayAction": "جدولة إلى يوم",
+  "inboxScheduleTodayAction": "جدولة لليوم",
+  "inboxScheduledSnackbar": "تمت جدولة المهمة إلى {date} وأرشفتها من الـ Inbox",
+  "@inboxScheduledSnackbar": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "upcomingEmpty": "لا توجد مهام قادمة مجدولة.",
+  "completedEmpty": "لا توجد مهام مكتملة بعد.",
+
+  "timerScreenTitle": "مؤقت التركيز",
+  "timerSelectTaskPrompt": "اختر مهمة...",
+  "timerStartFocus": "ابدأ التركيز",
+  "timerPause": "إيقاف مؤقت",
+  "timerResume": "استئناف",
+  "timerFinishSave": "إنهاء وحفظ",
+  "timerDiscard": "إلغاء الجلسة",
+  "timerModeLabel": "الوضع",
+  "timerModeCountdown": "عدّ تنازلي",
+  "timerModeStopwatch": "ساعة إيقاف",
+  "timerPresetsLabel": "القوالب الجاهزة",
+  "timerCustomDurationLabel": "مدة مخصصة ({minutes} دقيقة)",
+  "@timerCustomDurationLabel": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "timerManualSessionButton": "إضافة جلسة يدوية",
+  "timerManualSessionTitle": "إضافة جلسة تركيز يدوياً",
+  "timerManualDurationMinutes": "المدة (بالدقائق)",
+  "timerManualDateLabel": "التاريخ",
+  "timerManualSaved": "تم حفظ الجلسة اليدوية ({minutes} دقيقة)",
+  "@timerManualSaved": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "timerSwitchTaskTitle": "اختيار / تبديل المهمة",
+  "timerSwitchTaskNotice": "تبديل المهمة الآن سيحفظ الجزء المنقضي ويبدأ جلسة متتالية للمهمة الجديدة.",
+  "timerFinishedTitle": "أحسنت! اكتملت جلسة التركيز",
+  "timerStartAnother": "ابدأ جلسة جديدة",
+  "timerCloseButton": "إغلاق",
+  "timerMinimizeTooltip": "تصغير المؤقت",
+  "timerPartialSaveTitle": "حفظ الجلسة الجزئية",
+  "timerPartialSaveBody": "تم احتساب {minutes} دقيقة تركيز (لا تُحسب كبومودورو مكتمل). هل توقفك كان بسبب مقاطعة؟",
+  "@timerPartialSaveBody": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "timerInterruptionReasonLabel": "سبب المقاطعة (اختياري — يسجل في لصوص الوقت)",
+  "timerInterruptionSkip": "حفظ بدون تسجيل تضييع",
+  "timerInterruptionSaveWithWaste": "حفظ + تسجيل التضييع",
+  "timerRecoveryBanner": "جلسة لم تكتمل ({minutes} دقيقة) — ماذا تريد أن تفعل؟",
+  "@timerRecoveryBanner": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "timerRecoverySave": "احفظها بـ {minutes} د",
+  "@timerRecoverySave": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "timerRecoveryDiscard": "ألغِها",
+
+  "analyticsFocusSummaryTitle": "ملخص التركيز والمشاريع",
+  "analyticsTotalFocusHours": "إجمالي التركيز",
+  "analyticsCompletedPomodoros": "{count} بومودورو مكتمل",
+  "@analyticsCompletedPomodoros": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "analyticsNetFocusRatio": "صافي التركيز",
+  "analyticsProjectDonutTitle": "توزيع وقت المشاريع",
+  "analyticsNoFocusData": "لا توجد جلسات تركيز مسجلة في هذه الفترة.",
+  "analyticsUnassignedProject": "عام / بدون مشروع",
+  "analyticsMinutesUnit": "{minutes} د",
+  "@analyticsMinutesUnit": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+
+  "syncSchemaOutdatedError": "يرجى تحديث التطبيق — إصدار المخطط على الخادم أحدث من هذا التطبيق.",
+  "settingsBackupSectionTitle": "النسخ الاحتياطي والتشخيص",
+  "settingsCreateBackupButton": "نسخة احتياطية محلية (JSON + SQLite)",
+  "settingsBackupCreated": "تم حفظ النسخة الاحتياطية في: {path}",
+  "@settingsBackupCreated": {
+    "placeholders": {
+      "path": { "type": "String" }
+    }
+  },
+  "settingsDiagnosticsTitle": "تشخيص المزامنة والقاعدة (Diagnostics)",
+  "settingsDiagnosticsDbSize": "حجم قاعدة Drift: {size}",
+  "@settingsDiagnosticsDbSize": {
+    "placeholders": {
+      "size": { "type": "String" }
+    }
+  },
+  "settingsDiagnosticsStaleWarning": "تنبيه: مرّت 5 أيام أو أكثر بدون مزامنة!",
+
+  "searchTitle": "بحث في المهام والملاحظات",
+  "searchHint": "ابحث في العناوين، الملاحظات، أو #الوسوم...",
+  "searchEmptyPrompt": "اكتب كلمة للبحث في مهامك وملاحظاتك وصندوق الوارد.",
+  "searchNoResults": "لا توجد نتائج مطابقة.",
+
+  "compactModeTimerTab": "المؤقت",
+  "compactModeTasksTab": "المهام",
+
+  "timerSessionSavedSnackbar": "تم حفظ جلسة التركيز",
+  "timerDiscardConfirmTitle": "إلغاء جلسة التركيز؟",
+  "timerDiscardConfirmBody": "سيتم حذف الوقت المنقضي لهذه الجلسة دون حفظه.",
+  "timerManualPickTimeButton": "تغيير وقت البداية",
+  "timerMinutesInputLabel": "الدقائق",
+
+  "todayRescheduleLabel": "إعادة جدولة",
+  "todayRescheduleToday": "اليوم",
+  "todayRescheduleTomorrow": "غداً",
+  "todayRescheduleNextWeek": "بعد 7 أيام",
+  "todayReschedulePickDate": "اختيار تاريخ",
+
+  "analyticsPeriodWasteSummary": "الوقت المهدر في الفترة: {minutes} دقيقة",
+  "@analyticsPeriodWasteSummary": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "analyticsHoursMinutesUnit": "{hours} س {minutes} د",
+  "@analyticsHoursMinutesUnit": {
+    "placeholders": {
+      "hours": { "type": "int" },
+      "minutes": { "type": "int" }
+    }
+  },
+  "analyticsLegendCompleted": "الإنجاز",
+  "analyticsLegendOffDay": "يوم إجازة",
+  "analyticsHeatmapLegendLow": "أقل",
+  "analyticsHeatmapLegendHigh": "أكثر",
+
+  "settingsPomodoroSectionTitle": "إعدادات المؤقت (Pomodoro)",
+  "settingsPomodoroFocusMin": "مدة التركيز الافتراضية (دقائق)",
+  "settingsShortBreakMin": "الاستراحة القصيرة (دقائق)",
+  "settingsLongBreakMin": "الاستراحة الطويلة (دقائق)",
+  "settingsAutoStartBreak": "بدء الاستراحة تلقائياً",
+  "settingsAutoStartPomodoro": "بدء جلسة التركيز تلقائياً",
+  "settingsDisableBreaks": "تعطيل الاستراحات",
+
+  "todayMoveOldOverdueButton": "نقل الأقدم من 7 أيام للوارد",
+  "todayMoveOldOverdueDone": "تم نقل {count} مهام متأخرة قديمة إلى صندوق الوارد",
+  "@todayMoveOldOverdueDone": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "syncBannerSyncNow": "مزامنة الآن",
+  "syncTooltipSynced": "تمت المزامنة السحابية",
+  "syncTooltipPending": "{count} تغييرات بانتظار المزامنة",
+  "@syncTooltipPending": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "syncTooltipSyncing": "جاري المزامنة...",
+  "syncTooltipError": "تعذرت المزامنة — اضغط للمحاولة"
+}
