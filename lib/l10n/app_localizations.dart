@@ -353,7 +353,7 @@ abstract class AppLocalizations {
   /// No description provided for @todayTasksSummary.
   ///
   /// In ar, this message translates to:
-  /// **'{done} من {total} مهام ورقية'**
+  /// **'{done} من {total} مهام'**
   String todayTasksSummary(int done, int total);
 
   /// No description provided for @todayQuickScoresTitle.
@@ -539,7 +539,7 @@ abstract class AppLocalizations {
   /// No description provided for @todayOffDayBanner.
   ///
   /// In ar, this message translates to:
-  /// **'اليوم مسجّل كإجازة — لا يكسر الـ Streak ويُستثنى من النسب.'**
+  /// **'اليوم مسجّل كإجازة — لا يكسر الأيام المتواصلة ويُستثنى من النسب.'**
   String get todayOffDayBanner;
 
   /// No description provided for @todayEmptyTasksTitle.
@@ -1082,12 +1082,6 @@ abstract class AppLocalizations {
   /// **'تُفعّل في المرحلة 3 بعد ربط Supabase — القراءة والكتابة تعمل محلياً من Drift'**
   String get settingsAuthSubtitle;
 
-  /// No description provided for @settingsBackToDesignLab.
-  ///
-  /// In ar, this message translates to:
-  /// **'العودة لليوم'**
-  String get settingsBackToDesignLab;
-
   /// No description provided for @placeholderSectionTitle.
   ///
   /// In ar, this message translates to:
@@ -1391,7 +1385,7 @@ abstract class AppLocalizations {
   /// No description provided for @challengesEmptySubtitle.
   ///
   /// In ar, this message translates to:
-  /// **'أنشئ تحدياً بمدة محددة وتابع التزامك يومياً من 0 إلى 10 مع خريطة الألوان والـ Streak.'**
+  /// **'أنشئ تحدياً بمدة محددة وتابع التزامك يومياً من 0 إلى 10 مع خريطة الألوان والأيام المتواصلة.'**
   String get challengesEmptySubtitle;
 
   /// No description provided for @challengesAddButton.
@@ -1421,7 +1415,7 @@ abstract class AppLocalizations {
   /// No description provided for @challengesThresholdLabel.
   ///
   /// In ar, this message translates to:
-  /// **'حد احتساب الـ Streak (0 – 10)'**
+  /// **'حد احتساب الأيام المتواصلة (0 – 10)'**
   String get challengesThresholdLabel;
 
   /// No description provided for @challengesAverageLabel.
@@ -2425,6 +2419,780 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تعذرت المزامنة — اضغط للمحاولة'**
   String get syncTooltipError;
+
+  /// No description provided for @hubEventsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأحداث والمواعيد'**
+  String get hubEventsTitle;
+
+  /// No description provided for @hubEventsSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'المحاضرات والاختبارات والمواعيد الثابتة (لا تدخل في نسبة المهام)'**
+  String get hubEventsSubtitle;
+
+  /// No description provided for @eventsScreenTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأحداث والمواعيد'**
+  String get eventsScreenTitle;
+
+  /// No description provided for @eventsAddButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'حدث جديد'**
+  String get eventsAddButton;
+
+  /// No description provided for @eventsEditTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل الحدث'**
+  String get eventsEditTitle;
+
+  /// No description provided for @eventsTitleHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'العنوان (مثل: محاضرة تشريح)'**
+  String get eventsTitleHint;
+
+  /// No description provided for @eventsStartDateLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ البداية'**
+  String get eventsStartDateLabel;
+
+  /// No description provided for @eventsEndDateLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ النهاية (اختياري)'**
+  String get eventsEndDateLabel;
+
+  /// No description provided for @eventsNoEndDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'يوم واحد / مفتوح'**
+  String get eventsNoEndDate;
+
+  /// No description provided for @eventsStartTimeLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'من'**
+  String get eventsStartTimeLabel;
+
+  /// No description provided for @eventsEndTimeLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلى'**
+  String get eventsEndTimeLabel;
+
+  /// No description provided for @eventsRepeatDaysLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'تكرار أسبوعياً في (اختياري)'**
+  String get eventsRepeatDaysLabel;
+
+  /// No description provided for @eventsNoteHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'المكان أو ملاحظات (اختياري)'**
+  String get eventsNoteHint;
+
+  /// No description provided for @eventsEmptyTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد أحداث أو مواعيد مجدولة بعد'**
+  String get eventsEmptyTitle;
+
+  /// No description provided for @eventsEmptySubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تظهر المواعيد الثابتة هنا وفي شريط اليوم دون التأثير على نسبة إنجاز مهامك.'**
+  String get eventsEmptySubtitle;
+
+  /// No description provided for @eventsDeleteConfirm.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف هذا الحدث؟'**
+  String get eventsDeleteConfirm;
+
+  /// No description provided for @todayEventsBarTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'مواعيد اليوم ({count})'**
+  String todayEventsBarTitle(int count);
+
+  /// No description provided for @settingsLongBreakInterval.
+  ///
+  /// In ar, this message translates to:
+  /// **'عدد الجلسات قبل الاستراحة الطويلة'**
+  String get settingsLongBreakInterval;
+
+  /// No description provided for @settingsEndingSoonAlert.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنبيه قرب الانتهاء (دقائق قبل النهاية)'**
+  String get settingsEndingSoonAlert;
+
+  /// No description provided for @timerPhaseShortBreak.
+  ///
+  /// In ar, this message translates to:
+  /// **'استراحة قصيرة'**
+  String get timerPhaseShortBreak;
+
+  /// No description provided for @timerPhaseLongBreak.
+  ///
+  /// In ar, this message translates to:
+  /// **'استراحة طويلة'**
+  String get timerPhaseLongBreak;
+
+  /// No description provided for @timerStartBreakButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابدأ الاستراحة ({minutes} د)'**
+  String timerStartBreakButton(int minutes);
+
+  /// No description provided for @timerSkipBreakButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'تخطي الاستراحة'**
+  String get timerSkipBreakButton;
+
+  /// No description provided for @timerExtendFiveMinButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'+5 دقائق'**
+  String get timerExtendFiveMinButton;
+
+  /// No description provided for @timerEndingSoonSnackbar.
+  ///
+  /// In ar, this message translates to:
+  /// **'أوشكت الجلسة على الانتهاء'**
+  String get timerEndingSoonSnackbar;
+
+  /// No description provided for @timerBackgroundTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'خلفية المؤقت'**
+  String get timerBackgroundTitle;
+
+  /// No description provided for @timerBgNone.
+  ///
+  /// In ar, this message translates to:
+  /// **'افتراضي الثيم'**
+  String get timerBgNone;
+
+  /// No description provided for @timerBgSereneDawn.
+  ///
+  /// In ar, this message translates to:
+  /// **'أفق الفجر'**
+  String get timerBgSereneDawn;
+
+  /// No description provided for @timerBgEmeraldMist.
+  ///
+  /// In ar, this message translates to:
+  /// **'ضباب الغابة'**
+  String get timerBgEmeraldMist;
+
+  /// No description provided for @timerBgNightSky.
+  ///
+  /// In ar, this message translates to:
+  /// **'سماء الليل'**
+  String get timerBgNightSky;
+
+  /// No description provided for @timerBgWarmSand.
+  ///
+  /// In ar, this message translates to:
+  /// **'رمال هادئة'**
+  String get timerBgWarmSand;
+
+  /// No description provided for @timerBgInkMinimal.
+  ///
+  /// In ar, this message translates to:
+  /// **'حِبر هادئ'**
+  String get timerBgInkMinimal;
+
+  /// No description provided for @timerBgPickPhoto.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختيار صورة من الجهاز'**
+  String get timerBgPickPhoto;
+
+  /// No description provided for @timerBgLocalOnlyHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تُحفظ محلياً على هذا الجهاز فقط'**
+  String get timerBgLocalOnlyHint;
+
+  /// No description provided for @timerWhiteNoiseTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الضوضاء البيضاء'**
+  String get timerWhiteNoiseTitle;
+
+  /// No description provided for @timerNoiseOff.
+  ///
+  /// In ar, this message translates to:
+  /// **'إيقاف'**
+  String get timerNoiseOff;
+
+  /// No description provided for @timerNoiseRain.
+  ///
+  /// In ar, this message translates to:
+  /// **'مطر هادئ'**
+  String get timerNoiseRain;
+
+  /// No description provided for @timerNoiseWind.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسيم الغابة'**
+  String get timerNoiseWind;
+
+  /// No description provided for @timerNoiseBrown.
+  ///
+  /// In ar, this message translates to:
+  /// **'طنين التركيز العميق'**
+  String get timerNoiseBrown;
+
+  /// No description provided for @timerNoiseCafe.
+  ///
+  /// In ar, this message translates to:
+  /// **'أجواء هادئة'**
+  String get timerNoiseCafe;
+
+  /// No description provided for @timerNoiseVolumeLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'مستوى الصوت'**
+  String get timerNoiseVolumeLabel;
+
+  /// No description provided for @analyticsGanttTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'المخطط الزمني الموحد (التركيز والتضييع)'**
+  String get analyticsGanttTitle;
+
+  /// No description provided for @analyticsGanttEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجّل جلسات تركيز أو تضييع وقت في هذه الفترة لعرض المخطط الزمني.'**
+  String get analyticsGanttEmpty;
+
+  /// No description provided for @analyticsGanttFocusLegend.
+  ///
+  /// In ar, this message translates to:
+  /// **'تركيز (مُجمّع)'**
+  String get analyticsGanttFocusLegend;
+
+  /// No description provided for @analyticsGanttWasteLegend.
+  ///
+  /// In ar, this message translates to:
+  /// **'وقت مهدر'**
+  String get analyticsGanttWasteLegend;
+
+  /// No description provided for @analyticsEstimationTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'دقة التقدير لكل مشروع'**
+  String get analyticsEstimationTitle;
+
+  /// No description provided for @analyticsEstimationEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضف تقديراً زمنياً لمهام المشاريع ثم ركّز لقياس دقة التقدير.'**
+  String get analyticsEstimationEmpty;
+
+  /// No description provided for @analyticsEstimationDetail.
+  ///
+  /// In ar, this message translates to:
+  /// **'المقدر {est} د · الفعلي {actual} د'**
+  String analyticsEstimationDetail(int est, int actual);
+
+  /// No description provided for @challengesSuggestedScoreLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'اقتراح مبدئي حسب التزام اليوم: {score}/10'**
+  String challengesSuggestedScoreLabel(int score);
+
+  /// No description provided for @challengesApplySuggestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'اعتماد'**
+  String get challengesApplySuggestion;
+
+  /// No description provided for @settingsExportCsvButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'تصدير نسخة CSV أسبوعية'**
+  String get settingsExportCsvButton;
+
+  /// No description provided for @settingsCsvExported.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم حفظ ملف CSV والنسخة الاحتياطية في: {path}'**
+  String settingsCsvExported(String path);
+
+  /// No description provided for @settingsAutoWeeklyBackupNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'النسخ الاحتياطي الأسبوعي التلقائي مفعّل (JSON + CSV، يحتفظ بآخر 5 نسخ)'**
+  String get settingsAutoWeeklyBackupNote;
+
+  /// No description provided for @migrationBackupFailedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'يلزم نسخ احتياطي قبل التحديث'**
+  String get migrationBackupFailedTitle;
+
+  /// No description provided for @migrationBackupFailedBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ نسخة احتياطية محلية قبل ترقية قاعدة البيانات. تم إيقاف فتح القاعدة مؤقتاً لحماية بياناتك.\n\nالتفاصيل: {error}'**
+  String migrationBackupFailedBody(String error);
+
+  /// No description provided for @retryAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'إعادة المحاولة'**
+  String get retryAction;
+
+  /// No description provided for @navPlanning.
+  ///
+  /// In ar, this message translates to:
+  /// **'التخطيط'**
+  String get navPlanning;
+
+  /// No description provided for @navFocus.
+  ///
+  /// In ar, this message translates to:
+  /// **'التركيز'**
+  String get navFocus;
+
+  /// No description provided for @navGoals.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأهداف'**
+  String get navGoals;
+
+  /// No description provided for @todayTopPrioritiesTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'أهم ١–٣ مهام'**
+  String get todayTopPrioritiesTitle;
+
+  /// No description provided for @todayTopPriorityPinTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'تثبيت ضمن أهم ٣ مهام'**
+  String get todayTopPriorityPinTooltip;
+
+  /// No description provided for @todayTopPriorityUnpinTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'إزالة من أهم ٣ مهام'**
+  String get todayTopPriorityUnpinTooltip;
+
+  /// No description provided for @todayTopPriorityMaxSnackbar.
+  ///
+  /// In ar, this message translates to:
+  /// **'يمكن تثبيت ٣ مهام كحد أقصى في الأهم اليوم'**
+  String get todayTopPriorityMaxSnackbar;
+
+  /// No description provided for @planningScheduleTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأسبوع والوارد'**
+  String get planningScheduleTab;
+
+  /// No description provided for @planningSomedayTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'لاحقاً'**
+  String get planningSomedayTab;
+
+  /// No description provided for @planningRoutinesTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'المتكررة والمواعيد'**
+  String get planningRoutinesTab;
+
+  /// No description provided for @planningUnplannedSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير مخطط'**
+  String get planningUnplannedSection;
+
+  /// No description provided for @planningThisWeekHeader.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الأسبوع'**
+  String get planningThisWeekHeader;
+
+  /// No description provided for @planningThisWeekEmptyCompact.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد مهام مجدولة لهذا الأسبوع بعد'**
+  String get planningThisWeekEmptyCompact;
+
+  /// No description provided for @planningInboxEmptyCompact.
+  ///
+  /// In ar, this message translates to:
+  /// **'صندوق الوارد فارغ'**
+  String get planningInboxEmptyCompact;
+
+  /// No description provided for @planningSomedayEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'قائمة لاحقاً فارغة — أضف أفكاراً مؤجلة من الإضافة السريعة'**
+  String get planningSomedayEmpty;
+
+  /// No description provided for @goalsProjectsTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'المشاريع'**
+  String get goalsProjectsTab;
+
+  /// No description provided for @goalsChallengesTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'التحديات'**
+  String get goalsChallengesTab;
+
+  /// No description provided for @quickAddTypeTask.
+  ///
+  /// In ar, this message translates to:
+  /// **'مهمة'**
+  String get quickAddTypeTask;
+
+  /// No description provided for @quickAddTypeEvent.
+  ///
+  /// In ar, this message translates to:
+  /// **'موعد'**
+  String get quickAddTypeEvent;
+
+  /// No description provided for @quickAddTitleHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما الذي تريد إنجازه؟'**
+  String get quickAddTitleHint;
+
+  /// No description provided for @quickAddDestToday.
+  ///
+  /// In ar, this message translates to:
+  /// **'اليوم'**
+  String get quickAddDestToday;
+
+  /// No description provided for @quickAddDestTomorrow.
+  ///
+  /// In ar, this message translates to:
+  /// **'غداً'**
+  String get quickAddDestTomorrow;
+
+  /// No description provided for @quickAddDestThisWeek.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الأسبوع'**
+  String get quickAddDestThisWeek;
+
+  /// No description provided for @quickAddDestInbox.
+  ///
+  /// In ar, this message translates to:
+  /// **'الوارد'**
+  String get quickAddDestInbox;
+
+  /// No description provided for @quickAddDestSomeday.
+  ///
+  /// In ar, this message translates to:
+  /// **'لاحقاً'**
+  String get quickAddDestSomeday;
+
+  /// No description provided for @quickAddDestPickDate.
+  ///
+  /// In ar, this message translates to:
+  /// **'تاريخ محدد'**
+  String get quickAddDestPickDate;
+
+  /// No description provided for @quickAddSavedSnackbar.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم الحفظ بنجاح'**
+  String get quickAddSavedSnackbar;
+
+  /// No description provided for @quickMoveTooltip.
+  ///
+  /// In ar, this message translates to:
+  /// **'نقل سريع'**
+  String get quickMoveTooltip;
+
+  /// No description provided for @quickMovedSnackbar.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم النقل إلى {dest}'**
+  String quickMovedSnackbar(String dest);
+
+  /// No description provided for @analyticsFocusSummaryGroup.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملخص التركيز والأداء'**
+  String get analyticsFocusSummaryGroup;
+
+  /// No description provided for @analyticsEmptyOverview.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابدأ بإغلاق يومك أو تسجيل جلسة تركيز لتظهر إحصائيات الفترة'**
+  String get analyticsEmptyOverview;
+
+  /// No description provided for @bucketThisWeekLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الأسبوع'**
+  String get bucketThisWeekLabel;
+
+  /// No description provided for @bucketSomedayLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'لاحقاً'**
+  String get bucketSomedayLabel;
+
+  /// No description provided for @bucketInboxLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الوارد'**
+  String get bucketInboxLabel;
+
+  /// No description provided for @projectAddSubtaskHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة مهمة فرعية'**
+  String get projectAddSubtaskHint;
+
+  /// No description provided for @closureStepLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخطوة {step} من {total}'**
+  String closureStepLabel(int step, int total);
+
+  /// No description provided for @closureStep1Title.
+  ///
+  /// In ar, this message translates to:
+  /// **'مراجعة المتبقي'**
+  String get closureStep1Title;
+
+  /// No description provided for @closureStep2Title.
+  ///
+  /// In ar, this message translates to:
+  /// **'التقييم والتحديات'**
+  String get closureStep2Title;
+
+  /// No description provided for @closureStep3Title.
+  ///
+  /// In ar, this message translates to:
+  /// **'جهّز بكرة'**
+  String get closureStep3Title;
+
+  /// No description provided for @closureStep4Title.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد وتجميد اليوم'**
+  String get closureStep4Title;
+
+  /// No description provided for @closureProcrastinationBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأجلت {count} مرات'**
+  String closureProcrastinationBadge(int count);
+
+  /// No description provided for @closureActionSplit.
+  ///
+  /// In ar, this message translates to:
+  /// **'تقسيم'**
+  String get closureActionSplit;
+
+  /// No description provided for @closureActionSomeday.
+  ///
+  /// In ar, this message translates to:
+  /// **'لاحقاً'**
+  String get closureActionSomeday;
+
+  /// No description provided for @closureActionDelete.
+  ///
+  /// In ar, this message translates to:
+  /// **'حذف'**
+  String get closureActionDelete;
+
+  /// No description provided for @closureSplitTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'قسّمها إلى مهام فرعية أصغر'**
+  String get closureSplitTitle;
+
+  /// No description provided for @closureSplitHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب مهمة فرعية في كل سطر...'**
+  String get closureSplitHint;
+
+  /// No description provided for @closurePrepareTomorrowEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد مهام مجدولة للغد بعد — أضف مهمة سريعة.'**
+  String get closurePrepareTomorrowEmpty;
+
+  /// No description provided for @closureChallengesEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد تحديات نشطة لتقييمها اليوم.'**
+  String get closureChallengesEmpty;
+
+  /// No description provided for @closureFreezeSummary.
+  ///
+  /// In ar, this message translates to:
+  /// **'حصيلة اليوم: {done}/{total} منجزة. الإغلاق يجمّد السجل التاريخي لليوم.'**
+  String closureFreezeSummary(int done, int total);
+
+  /// No description provided for @closureBackButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'السابق'**
+  String get closureBackButton;
+
+  /// No description provided for @closureNextButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'التالي'**
+  String get closureNextButton;
+
+  /// No description provided for @weeklyReviewBannerTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'مراجعة الأسبوع'**
+  String get weeklyReviewBannerTitle;
+
+  /// No description provided for @weeklyReviewBannerSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'راجع حصيلة أسبوعك وحدّد تعديل الأسبوع القادم'**
+  String get weeklyReviewBannerSubtitle;
+
+  /// No description provided for @weeklyReviewAdjustmentLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'ماذا ستغيّر الأسبوع القادم؟'**
+  String get weeklyReviewAdjustmentLabel;
+
+  /// No description provided for @weeklyReviewLeftoversTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'متبقي من الأسبوع الماضي ({count})'**
+  String weeklyReviewLeftoversTitle(int count);
+
+  /// No description provided for @weeklyReviewSavedSnackbar.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم حفظ المراجعة الأسبوعية'**
+  String get weeklyReviewSavedSnackbar;
+
+  /// No description provided for @capacityBarLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'المخطط {scheduledMin}د / المتاح {availableMin}د'**
+  String capacityBarLabel(int scheduledMin, int availableMin);
+
+  /// No description provided for @capacityOverbookedBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'مكتظ — خفف المهام'**
+  String get capacityOverbookedBadge;
+
+  /// No description provided for @capacityOffDayLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'يوم راحة — لا يوجد ضغط'**
+  String get capacityOffDayLabel;
+
+  /// No description provided for @capacityUnestimatedBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'(+{count} بدون تقدير)'**
+  String capacityUnestimatedBadge(int count);
+
+  /// No description provided for @settingsCapacitySectionTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'سعة التركيز اليومية'**
+  String get settingsCapacitySectionTitle;
+
+  /// No description provided for @settingsDailyFocusBudgetLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'سقف دقائق التركيز يومياً'**
+  String get settingsDailyFocusBudgetLabel;
+
+  /// No description provided for @settingsEffectiveHoursLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'ساعات العمل الفعلية يومياً'**
+  String get settingsEffectiveHoursLabel;
+
+  /// No description provided for @settingsDefaultTaskEstimateLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'التقدير الافتراضي للمهمة (د)'**
+  String get settingsDefaultTaskEstimateLabel;
+
+  /// No description provided for @planningViewLists.
+  ///
+  /// In ar, this message translates to:
+  /// **'قوائم'**
+  String get planningViewLists;
+
+  /// No description provided for @planningViewGrid.
+  ///
+  /// In ar, this message translates to:
+  /// **'شبكة'**
+  String get planningViewGrid;
+
+  /// No description provided for @planningDayTasksHeader.
+  ///
+  /// In ar, this message translates to:
+  /// **'مهام اليوم ({count})'**
+  String planningDayTasksHeader(int count);
+
+  /// No description provided for @planningGridTapHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اضغط على أي ساعة لإضافة موعد'**
+  String get planningGridTapHint;
+
+  /// No description provided for @timerStopFirstToSwitchTask.
+  ///
+  /// In ar, this message translates to:
+  /// **'أوقف المؤقت الحالي أولاً لتبديل المهمة'**
+  String get timerStopFirstToSwitchTask;
+
+  /// No description provided for @settingsClearLocalDataButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح البيانات المحلية (إعادة ضبط)'**
+  String get settingsClearLocalDataButton;
+
+  /// No description provided for @settingsClearLocalDataTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح جميع البيانات المحلية؟'**
+  String get settingsClearLocalDataTitle;
+
+  /// No description provided for @settingsClearLocalDataBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيتم حذف جميع المهام والجلسات والملاحظات المحفوظة محلياً وإعادة ضبط مؤشرات المزامنة على هذا الجهاز. لن يتم حذف بيانات حسابك على السحابة.'**
+  String get settingsClearLocalDataBody;
+
+  /// No description provided for @settingsClearLocalDataDone.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم مسح البيانات المحلية وإعادة الضبط بنجاح'**
+  String get settingsClearLocalDataDone;
 }
 
 class _AppLocalizationsDelegate

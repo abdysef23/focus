@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart' hide isNotNull;
@@ -22,90 +23,9 @@ import 'package:muhasabat_al_nafs/data/repositories/today_repository.dart';
 import 'package:muhasabat_al_nafs/data/sync/sync_service.dart';
 import 'package:muhasabat_al_nafs/main.dart';
 
-class _InMemoryRemoteGateway implements RemoteSyncGateway {
-  final Map<String, Map<String, Map<String, dynamic>>> tables = {};
-  final List<int> pushBatchSizes = [];
-  final List<int> pullPageSizes = [];
-  int _serverTick = 0;
+import 'helpers/in_memory_rpc_gateway.dart';
 
-  DateTime _nextServerClock() {
-    _serverTick++;
-    return DateTime.utc(2026, 12, 11, 12, 0, 0)
-        .add(Duration(milliseconds: _serverTick * 10));
-  }
-
-  int serverSchemaVersion = 2;
-
-  @override
-  Future<int?> fetchServerSchemaVersion() async => serverSchemaVersion;
-
-  @override
-  Future<List<Map<String, dynamic>>> pullDelta({
-    required String table,
-    required String columns,
-    required String userId,
-    required String? cursorIso,
-    String? cursorId,
-    required int limit,
-  }) async {
-    final store = tables[table] ?? const <String, Map<String, dynamic>>{};
-    final cursor = cursorIso == null ? null : DateTime.parse(cursorIso).toUtc();
-
-    final matching = store.values.where((row) {
-      if (row['user_id'] != userId) return false;
-      if (cursor == null) return true;
-      final srv = DateTime.parse(row['server_updated_at'] as String).toUtc();
-      if (srv.isAfter(cursor)) return true;
-      if (srv.isAtSameMomentAs(cursor) && cursorId != null) {
-        return (row['id'] as String).compareTo(cursorId) > 0;
-      }
-      return false;
-    }).toList()
-      ..sort((a, b) {
-        final tsCmp = (a['server_updated_at'] as String)
-            .compareTo(b['server_updated_at'] as String);
-        if (tsCmp != 0) return tsCmp;
-        return (a['id'] as String).compareTo(b['id'] as String);
-      });
-
-    final page = matching.take(limit).toList();
-    if (page.isNotEmpty) {
-      pullPageSizes.add(page.length);
-    }
-    return page.map((e) => Map<String, dynamic>.from(e)).toList();
-  }
-
-  @override
-  Future<void> upsertBatch({
-    required String table,
-    required List<Map<String, dynamic>> rows,
-  }) async {
-    pushBatchSizes.add(rows.length);
-    final store = tables.putIfAbsent(table, () => {});
-    for (final row in rows) {
-      assert(!row.containsKey('is_synced'));
-      final copy = Map<String, dynamic>.from(row);
-      copy['server_updated_at'] = _nextServerClock().toIso8601String();
-      store[copy['id'] as String] = copy;
-    }
-  }
-
-  @override
-  Future<void> deleteOldTombstones({
-    required String table,
-    required String userId,
-    required String cutoffIso,
-  }) async {
-    final store = tables[table];
-    if (store == null) return;
-    final cutoff = DateTime.parse(cutoffIso).toUtc();
-    store.removeWhere((_, row) {
-      final deleted = row['deleted_at'] as String?;
-      if (deleted == null || row['user_id'] != userId) return false;
-      return DateTime.parse(deleted).toUtc().isBefore(cutoff);
-    });
-  }
-}
+typedef _InMemoryRemoteGateway = InMemoryRpcSyncGateway;
 
 void main() {
   setUpAll(() {
@@ -179,17 +99,12 @@ void main() {
       final rtlDir = Directionality.of(tester.element(find.text('مهام اليوم')));
       expect(rtlDir, TextDirection.rtl);
 
-      await tester.tap(find.text('EN'));
-      await tester.pumpAndSettle();
-
-      expect(find.text("Today's Tasks"), findsOneWidget);
-      final ltrDir =
-          Directionality.of(tester.element(find.text("Today's Tasks")));
-      expect(ltrDir, TextDirection.ltr);
-      expect(prefs.getString('app_locale_code'), 'en');
-
       await tester.tap(find.byIcon(Icons.settings_outlined));
       await tester.pumpAndSettle();
+
+      await tester.tap(find.text('English (LTR)'));
+      await tester.pumpAndSettle();
+      expect(prefs.getString('app_locale_code'), 'en');
 
       final theme8 = find.text('8. Emerald & Gold');
       await tester.drag(find.byType(ListView).first, const Offset(0, -250));
@@ -198,6 +113,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(prefs.getInt('design_lab_direction_index'), 7);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      expect(find.text("Today's Tasks"), findsOneWidget);
+      final ltrDir =
+          Directionality.of(tester.element(find.text("Today's Tasks")));
+      expect(ltrDir, TextDirection.ltr);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -229,18 +152,20 @@ void main() {
 
       await tester.enterText(
         find.descendant(
-          of: find.byType(AlertDialog),
+          of: find.byType(BottomSheet),
           matching: find.byType(TextField),
         ),
         'Read Surah Al-Kahf',
       );
-      await tester.tap(find.text('Add'));
+      await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
       expect(find.text('Read Surah Al-Kahf'), findsOneWidget);
       expect(find.text('Remaining'), findsOneWidget);
       expect(find.text('Completed'), findsOneWidget);
 
+      await tester.tap(find.text('Goals'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Challenges'));
       await tester.pumpAndSettle();
       expect(find.text('No challenges yet'), findsOneWidget);
@@ -275,7 +200,7 @@ void main() {
               id: DeterministicUuid.v4(),
               userId: kDefaultLocalUserId,
               title: 'Test UTC task',
-              date: '2026-12-11',
+              date: const Value('2026-12-11'),
               completedAt: Value(localTime),
               createdAt: localTime,
               updatedAt: localTime,
@@ -317,7 +242,7 @@ void main() {
                 id: 'grandchild-direct',
                 userId: kDefaultLocalUserId,
                 title: 'Direct DB grandchild',
-                date: '2026-12-11',
+                date: const Value('2026-12-11'),
                 parentTaskId: Value(childId),
                 createdAt: now,
                 updatedAt: now,
@@ -505,7 +430,7 @@ void main() {
               id: 'bulk-task-$i',
               userId: uid,
               title: 'Task $i',
-              date: '2026-12-11',
+              date: const Value('2026-12-11'),
               createdAt: wrongClock,
               updatedAt: wrongClock,
             ),
@@ -540,9 +465,11 @@ void main() {
         remote.pullPageSizes.every((s) => s <= SyncEngine.pullPageSize),
         isTrue,
       );
-      final cursor = prefs2.getString('sync_cursor_${uid}_tasks');
-      expect(cursor, isNotNull);
-      expect(DateTime.parse(cursor!).year, 2026);
+      final cursorRaw = prefs2.getString('sync_rpc_cursor_${uid}_tasks');
+      expect(cursorRaw, isNotNull);
+      final cursorTs =
+          (jsonDecode(cursorRaw!) as Map<String, dynamic>)['ts'] as String;
+      expect(DateTime.parse(cursorTs).year, 2026);
     });
 
     test(

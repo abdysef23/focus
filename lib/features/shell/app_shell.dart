@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -9,16 +10,17 @@ import '../../core/l10n/locale_provider.dart';
 import '../../core/theme/design_directions.dart';
 import '../../core/theme/theme_mode_provider.dart';
 import '../../core/utils/logical_date.dart';
+import '../../data/local/database_provider.dart';
+import '../../data/local/local_backup_service.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../data/sync/sync_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../analytics/analytics_screen.dart';
-import '../challenges/challenges_screen.dart';
-import '../hub/tasks_hub_screen.dart';
+import '../goals/goals_screen.dart';
+import '../planning/planning_screen.dart';
 import '../search/search_screen.dart';
 import '../settings/settings_screen.dart';
 import '../timer/focus_timer_screen.dart';
-import '../timer/mini_timer_pill.dart';
 import '../timer/timer_controller.dart';
 import '../today/today_providers.dart';
 import '../today/today_screen.dart';
@@ -62,6 +64,12 @@ class _AppShellState extends ConsumerState<AppShell> {
       _lastLogicalDateSync(cutoff);
       _scheduleCutoffRolloverTimer(cutoff);
       unawaited(ref.read(syncControllerProvider.notifier).syncOnResume());
+      unawaited(
+        LocalBackupService.runWeeklyAutoBackupIfDue(
+          ref.read(appDatabaseProvider),
+          ref.read(sharedPreferencesProvider),
+        ),
+      );
     });
   }
 
@@ -109,11 +117,78 @@ class _AppShellState extends ConsumerState<AppShell> {
     super.dispose();
   }
 
-  void _selectTab(int index) {
+  final GlobalKey _mobileFocusKey = GlobalKey();
+  final GlobalKey _desktopFocusKey = GlobalKey();
+
+  void _selectTab(int contentIndex) {
     setState(() {
-      _selectedIndex = index;
-      _visitedTabs.add(index);
+      _selectedIndex = contentIndex;
+      _visitedTabs.add(contentIndex);
     });
+  }
+
+  Offset? _resolveFocusOriginOffset() {
+    final activeKey = _mobileFocusKey.currentContext != null
+        ? _mobileFocusKey
+        : _desktopFocusKey;
+    final ctx = activeKey.currentContext;
+    if (ctx == null) return null;
+    final box = ctx.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return null;
+    return box.localToGlobal(box.size.center(Offset.zero));
+  }
+
+  void _openFocusTimer() {
+    final origin = _resolveFocusOriginOffset();
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 360),
+        reverseTransitionDuration: const Duration(milliseconds: 280),
+        pageBuilder: (_, _, _) => const FocusTimerScreen(),
+        transitionsBuilder: (context, animation, _, child) {
+          final curvedReveal = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          final curvedFade = CurvedAnimation(
+            parent: animation,
+            curve: const Interval(0.25, 1.0, curve: Curves.easeOut),
+          );
+          return RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: curvedReveal,
+              builder: (_, _) => ClipPath(
+                key: const ValueKey('focus-reveal-clip'),
+                clipper: _CircularRevealClipper(
+                  fraction: curvedReveal.value,
+                  origin: origin,
+                ),
+                child: FadeTransition(
+                  opacity: curvedFade,
+                  child: child,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _onNavDestinationSelected(int navIndex) {
+    switch (navIndex) {
+      case 0:
+        _selectTab(0);
+      case 1:
+        _selectTab(1);
+      case 2:
+        _openFocusTimer();
+      case 3:
+        _selectTab(2);
+      case 4:
+        _selectTab(3);
+    }
   }
 
   bool _isEditableOrInteractiveFocused() {
@@ -163,9 +238,9 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
 
     if (event.logicalKey == LogicalKeyboardKey.keyF) {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const FocusTimerScreen()),
-      );
+      if (ModalRoute.of(context)?.isCurrent == true) {
+        _openFocusTimer();
+      }
       return KeyEventResult.handled;
     }
 
@@ -188,10 +263,14 @@ class _AppShellState extends ConsumerState<AppShell> {
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.digit3) {
-      _selectTab(2);
+      _openFocusTimer();
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.digit4) {
+      _selectTab(2);
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.digit5) {
       _selectTab(3);
       return KeyEventResult.handled;
     }
@@ -216,7 +295,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final tokens = theme.extension<AppDesignTokens>()!;
-    final locale = ref.watch(localeProvider);
     final isDark = theme.brightness == Brightness.dark;
     final timerShell = ref.watch(
       timerControllerProvider.select((s) => (
@@ -242,20 +320,18 @@ class _AppShellState extends ConsumerState<AppShell> {
             ? const TodayScreen()
             : const SizedBox.shrink(),
         _visitedTabs.contains(1)
-            ? TasksHubScreen(onOpenTodayTab: () => _selectTab(0))
+            ? const PlanningScreen()
             : const SizedBox.shrink(),
         _visitedTabs.contains(2)
-            ? const ChallengesScreen()
+            ? const GoalsScreen()
             : const SizedBox.shrink(),
         _visitedTabs.contains(3)
             ? const AnalyticsScreen()
             : const SizedBox.shrink(),
       ],
     );
-
-    final languageToggleLabel = locale.languageCode == 'ar'
-        ? l10n.languageShortEn
-        : l10n.languageShortAr;
+    final selectedNavIndex =
+        _selectedIndex < 2 ? _selectedIndex : _selectedIndex + 1;
 
     final banners = Column(
       mainAxisSize: MainAxisSize.min,
@@ -288,19 +364,20 @@ class _AppShellState extends ConsumerState<AppShell> {
       ],
     );
 
+    final screenSize = MediaQuery.sizeOf(context);
+    final isDesktopPlatform =
+        defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.macOS;
+    final isCompactTile = isDesktopPlatform &&
+        (screenSize.width < 450 ||
+            (screenSize.width < 640 && screenSize.height < 420));
+    final isDesktop = screenSize.width >= 840;
+
     return Focus(
       onKeyEvent: _handleGlobalKeyEvent,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isDesktopPlatform =
-              defaultTargetPlatform == TargetPlatform.linux ||
-                  defaultTargetPlatform == TargetPlatform.windows ||
-                  defaultTargetPlatform == TargetPlatform.macOS;
-          final isCompactTile = isDesktopPlatform &&
-              (constraints.maxWidth < 450 ||
-                  (constraints.maxWidth < 640 &&
-                      constraints.maxHeight < 420));
-
+      child: Builder(
+        builder: (context) {
           if (isCompactTile) {
             return Scaffold(
               body: SafeArea(
@@ -354,15 +431,13 @@ class _AppShellState extends ConsumerState<AppShell> {
             );
           }
 
-          final isDesktop = constraints.maxWidth >= 840;
-
           if (isDesktop) {
             return Scaffold(
               body: Row(
                 children: [
                   NavigationRail(
-                    selectedIndex: _selectedIndex,
-                    onDestinationSelected: _selectTab,
+                    selectedIndex: selectedNavIndex,
+                    onDestinationSelected: _onNavDestinationSelected,
                     labelType: NavigationRailLabelType.all,
                     leading: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -427,10 +502,6 @@ class _AppShellState extends ConsumerState<AppShell> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (timerShell.hasActiveSession) ...[
-                                const MiniTimerWidget(compact: true),
-                                const SizedBox(height: 12),
-                              ],
                               IconButton(
                                 tooltip: l10n.themeModeToggleTooltip,
                                 constraints: const BoxConstraints(
@@ -458,15 +529,22 @@ class _AppShellState extends ConsumerState<AppShell> {
                         label: Text(l10n.navToday),
                       ),
                       NavigationRailDestination(
-                        icon: const Icon(Icons.dashboard_customize_outlined),
-                        selectedIcon:
-                            const Icon(Icons.dashboard_customize_rounded),
-                        label: Text(l10n.navHub),
+                        icon: const _PlanningNavIcon(selected: false),
+                        selectedIcon: const _PlanningNavIcon(selected: true),
+                        label: Text(l10n.navPlanning),
                       ),
                       NavigationRailDestination(
-                        icon: const Icon(Icons.emoji_events_outlined),
-                        selectedIcon: const Icon(Icons.emoji_events_rounded),
-                        label: Text(l10n.navChallenges),
+                        icon: KeyedSubtree(
+                          key: _desktopFocusKey,
+                          child: const _FocusNavIcon(),
+                        ),
+                        selectedIcon: const _FocusNavIcon(),
+                        label: Text(l10n.navFocus),
+                      ),
+                      NavigationRailDestination(
+                        icon: const Icon(Icons.flag_outlined),
+                        selectedIcon: const Icon(Icons.flag_rounded),
+                        label: Text(l10n.navGoals),
                       ),
                       NavigationRailDestination(
                         icon: const Icon(Icons.insights_outlined),
@@ -507,27 +585,6 @@ class _AppShellState extends ConsumerState<AppShell> {
                   onPressed: _openSearch,
                   icon: const Icon(Icons.search_rounded),
                 ),
-                TextButton.icon(
-                  onPressed: () =>
-                      ref.read(localeProvider.notifier).toggleLocale(),
-                  icon: const Icon(Icons.translate_rounded, size: 18),
-                  label: Text(languageToggleLabel),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
-                ),
-                IconButton(
-                  tooltip: l10n.themeModeToggleTooltip,
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  onPressed: () => ref
-                      .read(themeModeProvider.notifier)
-                      .toggleLightDark(theme.brightness),
-                  icon: Icon(
-                    isDark
-                        ? Icons.light_mode_outlined
-                        : Icons.dark_mode_outlined,
-                  ),
-                ),
                 IconButton(
                   tooltip: l10n.navSettingsTooltip,
                   constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
@@ -537,27 +594,16 @@ class _AppShellState extends ConsumerState<AppShell> {
               ],
             ),
             body: SafeArea(
-              child: Stack(
+              child: Column(
                 children: [
-                  Column(
-                    children: [
-                      banners,
-                      Expanded(child: body),
-                    ],
-                  ),
-                  if (timerShell.hasActiveSession)
-                    const Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 12,
-                      child: Center(child: MiniTimerWidget()),
-                    ),
+                  banners,
+                  Expanded(child: body),
                 ],
               ),
             ),
             bottomNavigationBar: NavigationBar(
-              selectedIndex: _selectedIndex,
-              onDestinationSelected: _selectTab,
+              selectedIndex: selectedNavIndex,
+              onDestinationSelected: _onNavDestinationSelected,
               destinations: [
                 NavigationDestination(
                   icon: const Icon(Icons.today_outlined),
@@ -565,14 +611,22 @@ class _AppShellState extends ConsumerState<AppShell> {
                   label: l10n.navToday,
                 ),
                 NavigationDestination(
-                  icon: const Icon(Icons.dashboard_customize_outlined),
-                  selectedIcon: const Icon(Icons.dashboard_customize_rounded),
-                  label: l10n.navHub,
+                  icon: const _PlanningNavIcon(selected: false),
+                  selectedIcon: const _PlanningNavIcon(selected: true),
+                  label: l10n.navPlanning,
                 ),
                 NavigationDestination(
-                  icon: const Icon(Icons.emoji_events_outlined),
-                  selectedIcon: const Icon(Icons.emoji_events_rounded),
-                  label: l10n.navChallenges,
+                  icon: KeyedSubtree(
+                    key: _mobileFocusKey,
+                    child: const _FocusNavIcon(),
+                  ),
+                  selectedIcon: const _FocusNavIcon(),
+                  label: l10n.navFocus,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.flag_outlined),
+                  selectedIcon: const Icon(Icons.flag_rounded),
+                  label: l10n.navGoals,
                 ),
                 NavigationDestination(
                   icon: const Icon(Icons.insights_outlined),
@@ -744,5 +798,131 @@ class _CrashRecoveryBanner extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _PlanningNavIcon extends ConsumerWidget {
+  const _PlanningNavIcon({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final inboxCount = ref.watch(
+      bucketTasksStreamProvider((bucket: 'inbox', plannedWeekStart: null))
+          .select((async) => async.value?.length ?? 0),
+    );
+    final icon = Icon(
+      selected ? Icons.calendar_month_rounded : Icons.calendar_month_outlined,
+    );
+    if (inboxCount <= 0) return icon;
+    return Badge.count(
+      count: inboxCount,
+      child: icon,
+    );
+  }
+}
+
+class _FocusNavIcon extends ConsumerWidget {
+  const _FocusNavIcon();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final tokens = theme.extension<AppDesignTokens>()!;
+    final timerInfo = ref.watch(
+      timerControllerProvider.select(
+        (s) => (
+          active: s.status == TimerStatus.running ||
+              s.status == TimerStatus.paused,
+          isRunning: s.status == TimerStatus.running,
+          isStopwatch: s.mode == TimerMode.stopwatch,
+          elapsedSec: s.elapsedSeconds,
+          plannedSec: s.plannedSeconds,
+        ),
+      ),
+    );
+
+    if (!timerInfo.active) {
+      return Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: theme.colorScheme.primary.withValues(alpha: 0.14),
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: theme.colorScheme.primary.withValues(alpha: 0.4),
+          ),
+        ),
+        child: Icon(
+          Icons.center_focus_strong_rounded,
+          color: theme.colorScheme.primary,
+          size: 20,
+        ),
+      );
+    }
+
+    final double? progress;
+    final int minutesDisplay;
+    if (timerInfo.isStopwatch) {
+      progress = null;
+      minutesDisplay = timerInfo.elapsedSec ~/ 60;
+    } else {
+      final total = timerInfo.plannedSec <= 0 ? 1 : timerInfo.plannedSec;
+      final remaining = (total - timerInfo.elapsedSec).clamp(0, total);
+      progress = (remaining / total).clamp(0.0, 1.0);
+      minutesDisplay = ((remaining + 59) ~/ 60).clamp(0, 999);
+    }
+
+    return RepaintBoundary(
+      child: SizedBox(
+        width: 36,
+        height: 36,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            CircularProgressIndicator(
+              value: progress,
+              strokeWidth: 3,
+              backgroundColor: tokens.ringTrackColor,
+              color: theme.colorScheme.primary,
+            ),
+            Text(
+              '${minutesDisplay}m',
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CircularRevealClipper extends CustomClipper<Path> {
+  const _CircularRevealClipper({
+    required this.fraction,
+    required this.origin,
+  });
+
+  final double fraction;
+  final Offset? origin;
+
+  @override
+  Path getClip(Size size) {
+    final center = origin ?? Offset(size.width / 2, size.height - 32);
+    final maxDx = math.max(center.dx, size.width - center.dx);
+    final maxDy = math.max(center.dy, size.height - center.dy);
+    final maxRadius = math.sqrt(maxDx * maxDx + maxDy * maxDy);
+    final radius = (12.0 + (maxRadius - 12.0) * fraction).clamp(0.0, maxRadius);
+    return Path()..addOval(Rect.fromCircle(center: center, radius: radius));
+  }
+
+  @override
+  bool shouldReclip(covariant _CircularRevealClipper oldClipper) {
+    return oldClipper.fraction != fraction || oldClipper.origin != origin;
   }
 }

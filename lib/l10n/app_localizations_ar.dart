@@ -141,7 +141,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String todayTasksSummary(int done, int total) {
-    return '$done من $total مهام ورقية';
+    return '$done من $total مهام';
   }
 
   @override
@@ -243,7 +243,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get todayOffDayBanner =>
-      'اليوم مسجّل كإجازة — لا يكسر الـ Streak ويُستثنى من النسب.';
+      'اليوم مسجّل كإجازة — لا يكسر الأيام المتواصلة ويُستثنى من النسب.';
 
   @override
   String get todayEmptyTasksTitle => 'ما عندك مهام اليوم بعد';
@@ -536,9 +536,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'تُفعّل في المرحلة 3 بعد ربط Supabase — القراءة والكتابة تعمل محلياً من Drift';
 
   @override
-  String get settingsBackToDesignLab => 'العودة لليوم';
-
-  @override
   String get placeholderSectionTitle => 'قيد البناء في المراحل القادمة';
 
   @override
@@ -708,7 +705,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get challengesEmptySubtitle =>
-      'أنشئ تحدياً بمدة محددة وتابع التزامك يومياً من 0 إلى 10 مع خريطة الألوان والـ Streak.';
+      'أنشئ تحدياً بمدة محددة وتابع التزامك يومياً من 0 إلى 10 مع خريطة الألوان والأيام المتواصلة.';
 
   @override
   String get challengesAddButton => 'تحدٍّ جديد';
@@ -723,7 +720,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get challengesDurationDaysLabel => 'مدة التحدي (أيام)';
 
   @override
-  String get challengesThresholdLabel => 'حد احتساب الـ Streak (0 – 10)';
+  String get challengesThresholdLabel => 'حد احتساب الأيام المتواصلة (0 – 10)';
 
   @override
   String challengesAverageLabel(String avg) {
@@ -1288,4 +1285,434 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get syncTooltipError => 'تعذرت المزامنة — اضغط للمحاولة';
+
+  @override
+  String get hubEventsTitle => 'الأحداث والمواعيد';
+
+  @override
+  String get hubEventsSubtitle =>
+      'المحاضرات والاختبارات والمواعيد الثابتة (لا تدخل في نسبة المهام)';
+
+  @override
+  String get eventsScreenTitle => 'الأحداث والمواعيد';
+
+  @override
+  String get eventsAddButton => 'حدث جديد';
+
+  @override
+  String get eventsEditTitle => 'تعديل الحدث';
+
+  @override
+  String get eventsTitleHint => 'العنوان (مثل: محاضرة تشريح)';
+
+  @override
+  String get eventsStartDateLabel => 'تاريخ البداية';
+
+  @override
+  String get eventsEndDateLabel => 'تاريخ النهاية (اختياري)';
+
+  @override
+  String get eventsNoEndDate => 'يوم واحد / مفتوح';
+
+  @override
+  String get eventsStartTimeLabel => 'من';
+
+  @override
+  String get eventsEndTimeLabel => 'إلى';
+
+  @override
+  String get eventsRepeatDaysLabel => 'تكرار أسبوعياً في (اختياري)';
+
+  @override
+  String get eventsNoteHint => 'المكان أو ملاحظات (اختياري)';
+
+  @override
+  String get eventsEmptyTitle => 'لا توجد أحداث أو مواعيد مجدولة بعد';
+
+  @override
+  String get eventsEmptySubtitle =>
+      'تظهر المواعيد الثابتة هنا وفي شريط اليوم دون التأثير على نسبة إنجاز مهامك.';
+
+  @override
+  String get eventsDeleteConfirm => 'حذف هذا الحدث؟';
+
+  @override
+  String todayEventsBarTitle(int count) {
+    return 'مواعيد اليوم ($count)';
+  }
+
+  @override
+  String get settingsLongBreakInterval => 'عدد الجلسات قبل الاستراحة الطويلة';
+
+  @override
+  String get settingsEndingSoonAlert =>
+      'تنبيه قرب الانتهاء (دقائق قبل النهاية)';
+
+  @override
+  String get timerPhaseShortBreak => 'استراحة قصيرة';
+
+  @override
+  String get timerPhaseLongBreak => 'استراحة طويلة';
+
+  @override
+  String timerStartBreakButton(int minutes) {
+    return 'ابدأ الاستراحة ($minutes د)';
+  }
+
+  @override
+  String get timerSkipBreakButton => 'تخطي الاستراحة';
+
+  @override
+  String get timerExtendFiveMinButton => '+5 دقائق';
+
+  @override
+  String get timerEndingSoonSnackbar => 'أوشكت الجلسة على الانتهاء';
+
+  @override
+  String get timerBackgroundTitle => 'خلفية المؤقت';
+
+  @override
+  String get timerBgNone => 'افتراضي الثيم';
+
+  @override
+  String get timerBgSereneDawn => 'أفق الفجر';
+
+  @override
+  String get timerBgEmeraldMist => 'ضباب الغابة';
+
+  @override
+  String get timerBgNightSky => 'سماء الليل';
+
+  @override
+  String get timerBgWarmSand => 'رمال هادئة';
+
+  @override
+  String get timerBgInkMinimal => 'حِبر هادئ';
+
+  @override
+  String get timerBgPickPhoto => 'اختيار صورة من الجهاز';
+
+  @override
+  String get timerBgLocalOnlyHint => 'تُحفظ محلياً على هذا الجهاز فقط';
+
+  @override
+  String get timerWhiteNoiseTitle => 'الضوضاء البيضاء';
+
+  @override
+  String get timerNoiseOff => 'إيقاف';
+
+  @override
+  String get timerNoiseRain => 'مطر هادئ';
+
+  @override
+  String get timerNoiseWind => 'نسيم الغابة';
+
+  @override
+  String get timerNoiseBrown => 'طنين التركيز العميق';
+
+  @override
+  String get timerNoiseCafe => 'أجواء هادئة';
+
+  @override
+  String get timerNoiseVolumeLabel => 'مستوى الصوت';
+
+  @override
+  String get analyticsGanttTitle => 'المخطط الزمني الموحد (التركيز والتضييع)';
+
+  @override
+  String get analyticsGanttEmpty =>
+      'سجّل جلسات تركيز أو تضييع وقت في هذه الفترة لعرض المخطط الزمني.';
+
+  @override
+  String get analyticsGanttFocusLegend => 'تركيز (مُجمّع)';
+
+  @override
+  String get analyticsGanttWasteLegend => 'وقت مهدر';
+
+  @override
+  String get analyticsEstimationTitle => 'دقة التقدير لكل مشروع';
+
+  @override
+  String get analyticsEstimationEmpty =>
+      'أضف تقديراً زمنياً لمهام المشاريع ثم ركّز لقياس دقة التقدير.';
+
+  @override
+  String analyticsEstimationDetail(int est, int actual) {
+    return 'المقدر $est د · الفعلي $actual د';
+  }
+
+  @override
+  String challengesSuggestedScoreLabel(int score) {
+    return 'اقتراح مبدئي حسب التزام اليوم: $score/10';
+  }
+
+  @override
+  String get challengesApplySuggestion => 'اعتماد';
+
+  @override
+  String get settingsExportCsvButton => 'تصدير نسخة CSV أسبوعية';
+
+  @override
+  String settingsCsvExported(String path) {
+    return 'تم حفظ ملف CSV والنسخة الاحتياطية في: $path';
+  }
+
+  @override
+  String get settingsAutoWeeklyBackupNote =>
+      'النسخ الاحتياطي الأسبوعي التلقائي مفعّل (JSON + CSV، يحتفظ بآخر 5 نسخ)';
+
+  @override
+  String get migrationBackupFailedTitle => 'يلزم نسخ احتياطي قبل التحديث';
+
+  @override
+  String migrationBackupFailedBody(String error) {
+    return 'تعذّر حفظ نسخة احتياطية محلية قبل ترقية قاعدة البيانات. تم إيقاف فتح القاعدة مؤقتاً لحماية بياناتك.\n\nالتفاصيل: $error';
+  }
+
+  @override
+  String get retryAction => 'إعادة المحاولة';
+
+  @override
+  String get navPlanning => 'التخطيط';
+
+  @override
+  String get navFocus => 'التركيز';
+
+  @override
+  String get navGoals => 'الأهداف';
+
+  @override
+  String get todayTopPrioritiesTitle => 'أهم ١–٣ مهام';
+
+  @override
+  String get todayTopPriorityPinTooltip => 'تثبيت ضمن أهم ٣ مهام';
+
+  @override
+  String get todayTopPriorityUnpinTooltip => 'إزالة من أهم ٣ مهام';
+
+  @override
+  String get todayTopPriorityMaxSnackbar =>
+      'يمكن تثبيت ٣ مهام كحد أقصى في الأهم اليوم';
+
+  @override
+  String get planningScheduleTab => 'الأسبوع والوارد';
+
+  @override
+  String get planningSomedayTab => 'لاحقاً';
+
+  @override
+  String get planningRoutinesTab => 'المتكررة والمواعيد';
+
+  @override
+  String get planningUnplannedSection => 'غير مخطط';
+
+  @override
+  String get planningThisWeekHeader => 'هذا الأسبوع';
+
+  @override
+  String get planningThisWeekEmptyCompact =>
+      'لا توجد مهام مجدولة لهذا الأسبوع بعد';
+
+  @override
+  String get planningInboxEmptyCompact => 'صندوق الوارد فارغ';
+
+  @override
+  String get planningSomedayEmpty =>
+      'قائمة لاحقاً فارغة — أضف أفكاراً مؤجلة من الإضافة السريعة';
+
+  @override
+  String get goalsProjectsTab => 'المشاريع';
+
+  @override
+  String get goalsChallengesTab => 'التحديات';
+
+  @override
+  String get quickAddTypeTask => 'مهمة';
+
+  @override
+  String get quickAddTypeEvent => 'موعد';
+
+  @override
+  String get quickAddTitleHint => 'ما الذي تريد إنجازه؟';
+
+  @override
+  String get quickAddDestToday => 'اليوم';
+
+  @override
+  String get quickAddDestTomorrow => 'غداً';
+
+  @override
+  String get quickAddDestThisWeek => 'هذا الأسبوع';
+
+  @override
+  String get quickAddDestInbox => 'الوارد';
+
+  @override
+  String get quickAddDestSomeday => 'لاحقاً';
+
+  @override
+  String get quickAddDestPickDate => 'تاريخ محدد';
+
+  @override
+  String get quickAddSavedSnackbar => 'تم الحفظ بنجاح';
+
+  @override
+  String get quickMoveTooltip => 'نقل سريع';
+
+  @override
+  String quickMovedSnackbar(String dest) {
+    return 'تم النقل إلى $dest';
+  }
+
+  @override
+  String get analyticsFocusSummaryGroup => 'ملخص التركيز والأداء';
+
+  @override
+  String get analyticsEmptyOverview =>
+      'ابدأ بإغلاق يومك أو تسجيل جلسة تركيز لتظهر إحصائيات الفترة';
+
+  @override
+  String get bucketThisWeekLabel => 'هذا الأسبوع';
+
+  @override
+  String get bucketSomedayLabel => 'لاحقاً';
+
+  @override
+  String get bucketInboxLabel => 'الوارد';
+
+  @override
+  String get projectAddSubtaskHint => 'إضافة مهمة فرعية';
+
+  @override
+  String closureStepLabel(int step, int total) {
+    return 'الخطوة $step من $total';
+  }
+
+  @override
+  String get closureStep1Title => 'مراجعة المتبقي';
+
+  @override
+  String get closureStep2Title => 'التقييم والتحديات';
+
+  @override
+  String get closureStep3Title => 'جهّز بكرة';
+
+  @override
+  String get closureStep4Title => 'تأكيد وتجميد اليوم';
+
+  @override
+  String closureProcrastinationBadge(int count) {
+    return 'تأجلت $count مرات';
+  }
+
+  @override
+  String get closureActionSplit => 'تقسيم';
+
+  @override
+  String get closureActionSomeday => 'لاحقاً';
+
+  @override
+  String get closureActionDelete => 'حذف';
+
+  @override
+  String get closureSplitTitle => 'قسّمها إلى مهام فرعية أصغر';
+
+  @override
+  String get closureSplitHint => 'اكتب مهمة فرعية في كل سطر...';
+
+  @override
+  String get closurePrepareTomorrowEmpty =>
+      'لا توجد مهام مجدولة للغد بعد — أضف مهمة سريعة.';
+
+  @override
+  String get closureChallengesEmpty => 'لا توجد تحديات نشطة لتقييمها اليوم.';
+
+  @override
+  String closureFreezeSummary(int done, int total) {
+    return 'حصيلة اليوم: $done/$total منجزة. الإغلاق يجمّد السجل التاريخي لليوم.';
+  }
+
+  @override
+  String get closureBackButton => 'السابق';
+
+  @override
+  String get closureNextButton => 'التالي';
+
+  @override
+  String get weeklyReviewBannerTitle => 'مراجعة الأسبوع';
+
+  @override
+  String get weeklyReviewBannerSubtitle =>
+      'راجع حصيلة أسبوعك وحدّد تعديل الأسبوع القادم';
+
+  @override
+  String get weeklyReviewAdjustmentLabel => 'ماذا ستغيّر الأسبوع القادم؟';
+
+  @override
+  String weeklyReviewLeftoversTitle(int count) {
+    return 'متبقي من الأسبوع الماضي ($count)';
+  }
+
+  @override
+  String get weeklyReviewSavedSnackbar => 'تم حفظ المراجعة الأسبوعية';
+
+  @override
+  String capacityBarLabel(int scheduledMin, int availableMin) {
+    return 'المخطط $scheduledMinد / المتاح $availableMinد';
+  }
+
+  @override
+  String get capacityOverbookedBadge => 'مكتظ — خفف المهام';
+
+  @override
+  String get capacityOffDayLabel => 'يوم راحة — لا يوجد ضغط';
+
+  @override
+  String capacityUnestimatedBadge(int count) {
+    return '(+$count بدون تقدير)';
+  }
+
+  @override
+  String get settingsCapacitySectionTitle => 'سعة التركيز اليومية';
+
+  @override
+  String get settingsDailyFocusBudgetLabel => 'سقف دقائق التركيز يومياً';
+
+  @override
+  String get settingsEffectiveHoursLabel => 'ساعات العمل الفعلية يومياً';
+
+  @override
+  String get settingsDefaultTaskEstimateLabel => 'التقدير الافتراضي للمهمة (د)';
+
+  @override
+  String get planningViewLists => 'قوائم';
+
+  @override
+  String get planningViewGrid => 'شبكة';
+
+  @override
+  String planningDayTasksHeader(int count) {
+    return 'مهام اليوم ($count)';
+  }
+
+  @override
+  String get planningGridTapHint => 'اضغط على أي ساعة لإضافة موعد';
+
+  @override
+  String get timerStopFirstToSwitchTask =>
+      'أوقف المؤقت الحالي أولاً لتبديل المهمة';
+
+  @override
+  String get settingsClearLocalDataButton => 'مسح البيانات المحلية (إعادة ضبط)';
+
+  @override
+  String get settingsClearLocalDataTitle => 'مسح جميع البيانات المحلية؟';
+
+  @override
+  String get settingsClearLocalDataBody =>
+      'سيتم حذف جميع المهام والجلسات والملاحظات المحفوظة محلياً وإعادة ضبط مؤشرات المزامنة على هذا الجهاز. لن يتم حذف بيانات حسابك على السحابة.';
+
+  @override
+  String get settingsClearLocalDataDone =>
+      'تم مسح البيانات المحلية وإعادة الضبط بنجاح';
 }

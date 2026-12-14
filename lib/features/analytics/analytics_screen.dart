@@ -115,6 +115,9 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
             todayDate: todayDate,
           )),
         );
+        final heatmapPoints =
+            ref.watch(yearlyHeatmapProvider(todayDate)).value ??
+                const <String, AnalyticsDayPoint>{};
         final data = analyticsAsync.value;
 
         return Align(
@@ -183,14 +186,17 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                                     ),
                                   ),
                                 Expanded(
-                                  child: Text(
-                                    startDate == endDate
-                                        ? startDate
-                                        : '$startDate → $endDate',
-                                    textAlign: TextAlign.center,
-                                    style:
-                                        theme.textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.w700,
+                                  child: Directionality(
+                                    textDirection: TextDirection.ltr,
+                                    child: Text(
+                                      startDate == endDate
+                                          ? startDate
+                                          : '$startDate → $endDate',
+                                      textAlign: TextAlign.center,
+                                      style:
+                                          theme.textTheme.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -244,70 +250,110 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       )
                     else ...[
                       // KPI Summary Responsive Grid
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          final columns = constraints.maxWidth < 600 ? 2 : 3;
-                          final cardWidth = (constraints.maxWidth -
-                                  tokens.itemSpacing * (columns - 1)) /
-                              columns;
-                          final kpis = [
-                            _KpiCard(
-                              title: l10n.analyticsCumulativeCompletion,
-                              value: '${data.cumulativePercent}%',
-                              subtitle: l10n.todayTasksSummary(
-                                data.completedTasks,
-                                data.totalTasks,
-                              ),
-                              color: theme.colorScheme.primary,
-                            ),
-                            _KpiCard(
-                              title: l10n.analyticsAvgProductivity,
-                              value: data.avgProductivity == null
-                                  ? '—'
-                                  : '${data.avgProductivity!.toStringAsFixed(1)} / 10',
-                              subtitle: l10n.analyticsOffDaysExcluded(
-                                data.offDaysCount,
-                              ),
-                              color: theme.colorScheme.secondary,
-                            ),
-                            _KpiCard(
-                              title: l10n.analyticsAvgAntiWaste,
-                              value: data.avgAntiWaste == null
-                                  ? '—'
-                                  : '${data.avgAntiWaste!.toStringAsFixed(1)} / 10',
-                              subtitle: l10n.analyticsPeriodWasteSummary(
-                                data.totalWastedMinutes,
-                              ),
-                              color: tokens.successColor,
-                            ),
-                            _KpiCard(
-                              title: l10n.analyticsTotalFocusHours,
-                              value: _formatHoursMinutes(
-                                l10n,
-                                data.totalFocusMinutes,
-                              ),
-                              subtitle: l10n.analyticsCompletedPomodoros(
-                                data.completedPomodoros,
-                              ),
-                              color: theme.colorScheme.primary,
-                            ),
-                            _KpiCard(
-                              title: l10n.analyticsNetFocusRatio,
-                              value: '${data.netFocusPercent}%',
-                              subtitle:
-                                  '${l10n.analyticsMinutesUnit(data.totalFocusMinutes)} / ${l10n.analyticsMinutesUnit(data.totalFocusMinutes + data.totalWastedMinutes)}',
-                              color: tokens.successColor,
-                            ),
-                          ];
-                          return Wrap(
-                            spacing: tokens.itemSpacing,
-                            runSpacing: tokens.itemSpacing,
+                      // Grouped Summary KPIs & Empty Period State
+                      Card(
+                        child: Padding(
+                          padding: EdgeInsets.all(tokens.cardPadding),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              for (final card in kpis)
-                                SizedBox(width: cardWidth, child: card),
+                              Text(
+                                l10n.analyticsFocusSummaryGroup,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              SizedBox(height: tokens.itemSpacing),
+                              if (data.totalTasks == 0 &&
+                                  data.totalFocusMinutes == 0 &&
+                                  data.totalWastedMinutes == 0 &&
+                                  data.avgProductivity == null &&
+                                  data.avgAntiWaste == null)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text(
+                                    l10n.analyticsEmptyOverview,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                )
+                              else
+                                LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final columns =
+                                        constraints.maxWidth < 600 ? 2 : 3;
+                                    final cardWidth = (constraints.maxWidth -
+                                            tokens.itemSpacing * (columns - 1)) /
+                                        columns;
+                                    final kpis = [
+                                      _KpiCard(
+                                        title:
+                                            l10n.analyticsCumulativeCompletion,
+                                        value: '${data.cumulativePercent}%',
+                                        subtitle: l10n.todayTasksSummary(
+                                          data.completedTasks,
+                                          data.totalTasks,
+                                        ),
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                      _KpiCard(
+                                        title: l10n.analyticsAvgProductivity,
+                                        value: data.avgProductivity == null
+                                            ? '—'
+                                            : '${data.avgProductivity!.toStringAsFixed(1)} / 10',
+                                        subtitle: l10n.analyticsOffDaysExcluded(
+                                          data.offDaysCount,
+                                        ),
+                                        color: theme.colorScheme.secondary,
+                                      ),
+                                      _KpiCard(
+                                        title: l10n.analyticsAvgAntiWaste,
+                                        value: data.avgAntiWaste == null
+                                            ? '—'
+                                            : '${data.avgAntiWaste!.toStringAsFixed(1)} / 10',
+                                        subtitle:
+                                            l10n.analyticsPeriodWasteSummary(
+                                          data.totalWastedMinutes,
+                                        ),
+                                        color: tokens.successColor,
+                                      ),
+                                      _KpiCard(
+                                        title: l10n.analyticsTotalFocusHours,
+                                        value: _formatHoursMinutes(
+                                          l10n,
+                                          data.totalFocusMinutes,
+                                        ),
+                                        subtitle:
+                                            l10n.analyticsCompletedPomodoros(
+                                          data.completedPomodoros,
+                                        ),
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                      _KpiCard(
+                                        title: l10n.analyticsNetFocusRatio,
+                                        value: '${data.netFocusPercent}%',
+                                        subtitle:
+                                            '${l10n.analyticsMinutesUnit(data.totalFocusMinutes)} / ${l10n.analyticsMinutesUnit(data.totalFocusMinutes + data.totalWastedMinutes)}',
+                                        color: tokens.successColor,
+                                      ),
+                                    ];
+                                    return Wrap(
+                                      spacing: tokens.itemSpacing,
+                                      runSpacing: tokens.itemSpacing,
+                                      children: [
+                                        for (final card in kpis)
+                                          SizedBox(
+                                            width: cardWidth,
+                                            child: card,
+                                          ),
+                                      ],
+                                    );
+                                  },
+                                ),
                             ],
-                          );
-                        },
+                          ),
+                        ),
                       ),
                       SizedBox(height: tokens.itemSpacing),
 
@@ -336,6 +382,86 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                                 _ProjectDonutSection(
                                   breakdown: data.projectBreakdown,
                                   totalMinutes: data.totalFocusMinutes,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: tokens.itemSpacing),
+
+                      // Unified Gantt Timeline (Focus merged + Time Waste union)
+                      Card(
+                        child: Padding(
+                          padding: EdgeInsets.all(tokens.cardPadding),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                l10n.analyticsGanttTitle,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              SizedBox(height: tokens.itemSpacing),
+                              if (data.ganttDays.isEmpty)
+                                Text(
+                                  l10n.analyticsGanttEmpty,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                )
+                              else ...[
+                                _UnifiedGanttSection(
+                                  days: data.ganttDays,
+                                  formatUnion: (m) =>
+                                      _formatHoursMinutes(l10n, m),
+                                ),
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 16,
+                                  runSpacing: 6,
+                                  children: [
+                                    _LegendItem(
+                                      color: theme.colorScheme.primary,
+                                      label: l10n.analyticsGanttFocusLegend,
+                                    ),
+                                    _LegendItem(
+                                      color: tokens.warningAmberColor,
+                                      label: l10n.analyticsGanttWasteLegend,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: tokens.itemSpacing),
+
+                      // Estimation Accuracy per Project
+                      Card(
+                        child: Padding(
+                          padding: EdgeInsets.all(tokens.cardPadding),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                l10n.analyticsEstimationTitle,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              SizedBox(height: tokens.itemSpacing),
+                              if (data.estimationAccuracy.isEmpty)
+                                Text(
+                                  l10n.analyticsEstimationEmpty,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                )
+                              else
+                                _EstimationAccuracySection(
+                                  items: data.estimationAccuracy,
                                 ),
                             ],
                           ),
@@ -496,7 +622,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                               SizedBox(height: tokens.itemSpacing),
                               _YearlyHeatmap(
                                 todayDate: todayDate,
-                                pointsByDate: data.yearlyHeatmap,
+                                pointsByDate: heatmapPoints,
                               ),
                               const SizedBox(height: 12),
                               Wrap(
@@ -971,13 +1097,10 @@ class _ProjectDonutSection extends StatelessWidget {
               trackColor: tokens.subtleSurface,
             ),
             child: Center(
-              child: Directionality(
-                textDirection: TextDirection.ltr,
-                child: Text(
-                  l10n.analyticsMinutesUnit(totalMinutes),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+              child: Text(
+                l10n.analyticsMinutesUnit(totalMinutes),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
@@ -1088,4 +1211,237 @@ class _DonutChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _DonutChartPainter oldDelegate) =>
       oldDelegate.slices != slices || oldDelegate.trackColor != trackColor;
+}
+
+
+class _UnifiedGanttSection extends StatelessWidget {
+  const _UnifiedGanttSection({
+    required this.days,
+    required this.formatUnion,
+  });
+
+  final List<GanttDaySummary> days;
+  final String Function(int minutes) formatUnion;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = theme.extension<AppDesignTokens>()!;
+    final visible = days.length <= 7 ? days : days.sublist(days.length - 7);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: 86, end: 58),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final lbl in const ['00:00', '06:00', '12:00', '18:00', '24:00'])
+                  Text(
+                    lbl,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 10,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        for (final day in visible) ...[
+          Row(
+            children: [
+              SizedBox(
+                width: 82,
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    day.date.length >= 5 ? day.date.substring(5) : day.date,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: SizedBox(
+                  height: 18,
+                  child: CustomPaint(
+                    painter: _GanttDayPainter(
+                      day: day,
+                      trackColor: tokens.subtleSurface,
+                      focusColor: theme.colorScheme.primary,
+                      wasteColor: tokens.warningAmberColor,
+                      borderColor: tokens.borderColor,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 56,
+                child: Text(
+                  formatUnion(day.unionMinutes),
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+        ],
+      ],
+    );
+  }
+}
+
+class _GanttDayPainter extends CustomPainter {
+  const _GanttDayPainter({
+    required this.day,
+    required this.trackColor,
+    required this.focusColor,
+    required this.wasteColor,
+    required this.borderColor,
+  });
+
+  final GanttDaySummary day;
+  final Color trackColor;
+  final Color focusColor;
+  final Color wasteColor;
+  final Color borderColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bgRRect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(6),
+    );
+    canvas.drawRRect(bgRRect, Paint()..color = trackColor);
+    canvas.drawRRect(
+      bgRRect,
+      Paint()
+        ..color = borderColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8,
+    );
+
+    void paintBlocks(List<GanttBlock> blocks, Color color, double top, double h) {
+      final paint = Paint()..color = color;
+      for (final b in blocks) {
+        final left = (b.startMinuteOfDay / 1440.0) * size.width;
+        final rawW = ((b.endMinuteOfDay - b.startMinuteOfDay) / 1440.0) * size.width;
+        final width = math.max(3.0, rawW).clamp(0.0, size.width - left);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(left, top, width, h),
+            const Radius.circular(3),
+          ),
+          paint,
+        );
+      }
+    }
+
+    paintBlocks(day.focusBlocks, focusColor, 2, size.height - 4);
+    paintBlocks(day.wasteBlocks, wasteColor.withValues(alpha: 0.85), 5, size.height - 10);
+  }
+
+  @override
+  bool shouldRepaint(covariant _GanttDayPainter oldDelegate) =>
+      oldDelegate.day != day ||
+      oldDelegate.focusColor != focusColor ||
+      oldDelegate.wasteColor != wasteColor;
+}
+
+class _EstimationAccuracySection extends StatelessWidget {
+  const _EstimationAccuracySection({required this.items});
+
+  final List<ProjectEstimationAccuracy> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final tokens = theme.extension<AppDesignTokens>()!;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < items.length; i++) ...[
+          Builder(
+            builder: (context) {
+              final item = items[i];
+              final dotColor = ProjectVisuals.parseColor(item.colorHex);
+              final ratio = (item.accuracyPercent / 100.0).clamp(0.0, 1.0);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: dotColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          item.projectName ?? l10n.todayNoProject,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          '${item.accuracyPercent}%',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: item.accuracyPercent >= 75
+                                ? tokens.successColor
+                                : tokens.warningAmberColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  LinearProgressIndicator(
+                    value: ratio,
+                    minHeight: 6,
+                    borderRadius: BorderRadius.circular(4),
+                    color: dotColor,
+                    backgroundColor: tokens.subtleSurface,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.analyticsEstimationDetail(
+                      item.estimatedMinutes,
+                      item.actualFocusMinutes,
+                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+          if (i < items.length - 1) const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
 }

@@ -25,9 +25,10 @@ abstract final class PomodoroMath {
     return rem < 0 ? 0 : rem;
   }
 
-  /// Computes total focus seconds across [sessions] after merging overlapping
-  /// time intervals so simultaneous or overlapping sessions never double-count.
-  static int mergedFocusSeconds(Iterable<PomodoroSession> sessions) {
+  /// Extracts normalized non-overlapping UTC focus intervals from [sessions].
+  static List<({DateTime start, DateTime end})> mergeFocusIntervals(
+    Iterable<PomodoroSession> sessions,
+  ) {
     final intervals = <({DateTime start, DateTime end})>[];
 
     for (final s in sessions) {
@@ -63,11 +64,22 @@ abstract final class PomodoroMath {
       intervals.add(interval);
     }
 
-    if (intervals.isEmpty) return 0;
+    return mergeUtcIntervals(intervals);
+  }
+
+  /// Merges arbitrary overlapping UTC intervals into disjoint sorted ranges.
+  static List<({DateTime start, DateTime end})> mergeUtcIntervals(
+    Iterable<({DateTime start, DateTime end})> raw,
+  ) {
+    final intervals = [
+      for (final i in raw)
+        if (i.end.isAfter(i.start))
+          (start: i.start.toUtc(), end: i.end.toUtc()),
+    ];
+    if (intervals.isEmpty) return const [];
 
     intervals.sort((a, b) => a.start.compareTo(b.start));
-
-    var totalSeconds = 0;
+    final merged = <({DateTime start, DateTime end})>[];
     var currentStart = intervals.first.start;
     var currentEnd = intervals.first.end;
 
@@ -78,12 +90,35 @@ abstract final class PomodoroMath {
           currentEnd = next.end;
         }
       } else {
-        totalSeconds += currentEnd.difference(currentStart).inSeconds;
+        merged.add((start: currentStart, end: currentEnd));
         currentStart = next.start;
         currentEnd = next.end;
       }
     }
-    totalSeconds += currentEnd.difference(currentStart).inSeconds;
+    merged.add((start: currentStart, end: currentEnd));
+    return merged;
+  }
+
+  /// Sums total seconds across already-arbitrary intervals using union merge.
+  static int mergedIntervalsSeconds(
+    Iterable<({DateTime start, DateTime end})> intervals,
+  ) {
+    final merged = mergeUtcIntervals(intervals);
+    var totalSeconds = 0;
+    for (final span in merged) {
+      totalSeconds += span.end.difference(span.start).inSeconds;
+    }
+    return totalSeconds;
+  }
+
+  /// Computes total focus seconds across [sessions] after merging overlapping
+  /// time intervals so simultaneous or overlapping sessions never double-count.
+  static int mergedFocusSeconds(Iterable<PomodoroSession> sessions) {
+    final merged = mergeFocusIntervals(sessions);
+    var totalSeconds = 0;
+    for (final span in merged) {
+      totalSeconds += span.end.difference(span.start).inSeconds;
+    }
     return totalSeconds;
   }
 

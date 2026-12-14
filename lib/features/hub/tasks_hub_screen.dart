@@ -9,7 +9,9 @@ import '../../data/repositories/projects_repository.dart';
 import '../../data/repositories/today_repository.dart';
 import '../../data/sync/sync_service.dart';
 import '../../l10n/app_localizations.dart';
+import '../events/events_screen.dart';
 import '../recurring/recurring_tasks_screen.dart';
+import '../shared/keyboard_spacer.dart';
 import '../timer/focus_timer_screen.dart';
 import '../timer/timer_controller.dart';
 import '../today/today_providers.dart';
@@ -144,6 +146,36 @@ class _TasksHubScreenState extends ConsumerState<TasksHubScreen> {
                   MaterialPageRoute<void>(
                     builder: (_) =>
                         RecurringTasksScreen(logicalTodayDate: todayDate),
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(height: tokens.itemSpacing * 0.75),
+
+            // Fixed Calendar Events shortcut card
+            Card(
+              child: ListTile(
+                minVerticalPadding: 14,
+                leading: Icon(
+                  Icons.event_note_rounded,
+                  color: theme.colorScheme.secondary,
+                ),
+                title: Text(
+                  l10n.hubEventsTitle,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  l10n.hubEventsSubtitle,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => EventsScreen(logicalTodayDate: todayDate),
                   ),
                 ),
               ),
@@ -507,10 +539,14 @@ class _ProjectEditorDialogState extends State<_ProjectEditorDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              controller: _nameController,
-              autofocus: true,
-              decoration: InputDecoration(hintText: l10n.hubProjectNameHint),
+            DelayedFocusField(
+              delay: const Duration(milliseconds: 220),
+              builder: (_, focusNode) => TextField(
+                controller: _nameController,
+                focusNode: focusNode,
+                autofocus: false,
+                decoration: InputDecoration(hintText: l10n.hubProjectNameHint),
+              ),
             ),
             const SizedBox(height: 12),
             Text(l10n.hubProjectColorLabel, style: theme.textTheme.labelLarge),
@@ -623,23 +659,59 @@ class _UpcomingTasksScreen extends ConsumerWidget {
                           },
                   ),
                   title: Text(item.task.title),
-                  subtitle: Text(item.task.date),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    onPressed: () async {
-                      await ref
-                          .read(timerControllerProvider.notifier)
-                          .startOrSwitchTask(
-                            taskId: item.task.id,
-                            taskTitle: item.task.title,
-                            projectId: item.task.projectId,
-                            customPomodoroMin: item.task.customPomodoroMin,
-                          );
-                      if (!ctx.mounted) return;
-                      Navigator.of(ctx).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const FocusTimerScreen(),
+                  subtitle: Text(item.task.date ?? ''),
+                  trailing: Builder(
+                    builder: (btnCtx) {
+                      final activeTimer = ref.watch(
+                        timerControllerProvider.select(
+                          (s) => (
+                            active: s.status == TimerStatus.running ||
+                                s.status == TimerStatus.paused,
+                            taskId: s.taskId,
+                          ),
                         ),
+                      );
+                      final blocked = activeTimer.active &&
+                          activeTimer.taskId != item.task.id;
+                      return IconButton(
+                        tooltip: blocked
+                            ? l10n.timerStopFirstToSwitchTask
+                            : l10n.todayStartPomodoro,
+                        icon: Icon(
+                          Icons.play_arrow_rounded,
+                          color: blocked ? Theme.of(btnCtx).disabledColor : null,
+                        ),
+                        onPressed: blocked
+                            ? null
+                            : () async {
+                                final allowed = await ref
+                                    .read(timerControllerProvider.notifier)
+                                    .startOrSwitchTask(
+                                      taskId: item.task.id,
+                                      taskTitle: item.task.title,
+                                      projectId: item.task.projectId,
+                                      customPomodoroMin:
+                                          item.task.customPomodoroMin,
+                                    );
+                                if (!btnCtx.mounted) return;
+                                if (!allowed) {
+                                  ScaffoldMessenger.of(btnCtx)
+                                    ..clearSnackBars()
+                                    ..showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          l10n.timerStopFirstToSwitchTask,
+                                        ),
+                                      ),
+                                    );
+                                  return;
+                                }
+                                Navigator.of(btnCtx).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const FocusTimerScreen(),
+                                  ),
+                                );
+                              },
                       );
                     },
                   ),
@@ -689,7 +761,7 @@ class _CompletedTasksScreen extends ConsumerWidget {
                       decoration: TextDecoration.lineThrough,
                     ),
                   ),
-                  subtitle: Text(item.task.date),
+                  subtitle: Text(item.task.date ?? ''),
                 ),
               );
             },
@@ -841,29 +913,70 @@ class _ProjectDetailScreenState extends ConsumerState<_ProjectDetailScreen> {
                                 },
                         ),
                         title: Text(item.task.title),
-                        subtitle: Text(item.task.date),
+                        subtitle: Text(item.task.date ?? ''),
                         trailing: !item.effectiveCompleted
-                            ? IconButton(
-                                constraints: const BoxConstraints(
-                                  minWidth: 48,
-                                  minHeight: 48,
-                                ),
-                                icon: const Icon(Icons.play_arrow_rounded),
-                                onPressed: () async {
-                                  await ref
-                                      .read(timerControllerProvider.notifier)
-                                      .startOrSwitchTask(
-                                        taskId: item.task.id,
-                                        taskTitle: item.task.title,
-                                        projectId: item.task.projectId,
-                                        customPomodoroMin:
-                                            item.task.customPomodoroMin,
-                                      );
-                                  if (!ctx.mounted) return;
-                                  Navigator.of(ctx).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => const FocusTimerScreen(),
+                            ? Builder(
+                                builder: (btnCtx) {
+                                  final activeTimer = ref.watch(
+                                    timerControllerProvider.select(
+                                      (s) => (
+                                        active:
+                                            s.status == TimerStatus.running ||
+                                                s.status == TimerStatus.paused,
+                                        taskId: s.taskId,
+                                      ),
                                     ),
+                                  );
+                                  final blocked = activeTimer.active &&
+                                      activeTimer.taskId != item.task.id;
+                                  return IconButton(
+                                    tooltip: blocked
+                                        ? l10n.timerStopFirstToSwitchTask
+                                        : l10n.todayStartPomodoro,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 48,
+                                      minHeight: 48,
+                                    ),
+                                    icon: Icon(
+                                      Icons.play_arrow_rounded,
+                                      color: blocked
+                                          ? theme.disabledColor
+                                          : null,
+                                    ),
+                                    onPressed: blocked
+                                        ? null
+                                        : () async {
+                                            final allowed = await ref
+                                                .read(timerControllerProvider
+                                                    .notifier)
+                                                .startOrSwitchTask(
+                                                  taskId: item.task.id,
+                                                  taskTitle: item.task.title,
+                                                  projectId:
+                                                      item.task.projectId,
+                                                  customPomodoroMin: item
+                                                      .task.customPomodoroMin,
+                                                );
+                                            if (!btnCtx.mounted) return;
+                                            if (!allowed) {
+                                              ScaffoldMessenger.of(btnCtx)
+                                                ..clearSnackBars()
+                                                ..showSnackBar(
+                                                  SnackBar(
+                                                    content: Text(
+                                                      l10n.timerStopFirstToSwitchTask,
+                                                    ),
+                                                  ),
+                                                );
+                                              return;
+                                            }
+                                            Navigator.of(btnCtx).push(
+                                              MaterialPageRoute<void>(
+                                                builder: (_) =>
+                                                    const FocusTimerScreen(),
+                                              ),
+                                            );
+                                          },
                                   );
                                 },
                               )

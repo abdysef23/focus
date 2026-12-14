@@ -7,6 +7,7 @@ import '../../data/repositories/challenges_repository.dart';
 import '../../data/repositories/today_repository.dart';
 import '../../data/sync/sync_service.dart';
 import '../../l10n/app_localizations.dart';
+import '../shared/keyboard_spacer.dart';
 import '../today/today_providers.dart';
 import 'challenge_detail_screen.dart';
 import 'challenges_providers.dart';
@@ -162,10 +163,16 @@ class ChallengesScreen extends ConsumerWidget {
                                   ],
                                 ),
                                 const SizedBox(height: 6),
-                                Text(
-                                  '${challenge.startDate} → ${challenge.endDate}',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Directionality(
+                                    textDirection: TextDirection.ltr,
+                                    child: Text(
+                                      '${challenge.startDate} → ${challenge.endDate}',
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color: theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 SizedBox(height: tokens.itemSpacing * 0.75),
@@ -222,14 +229,16 @@ class ChallengesScreen extends ConsumerWidget {
         defaultThreshold: settings.streakThresholdDefault,
       ),
     );
-    if (draft == null) return;
+    if (draft == null || !context.mounted) return;
     await ref.read(challengesRepositoryProvider).createChallenge(
           title: draft.title,
           startDate: todayDate,
           endDate: LogicalDate.addDays(todayDate, draft.durationDays - 1),
           streakThreshold: draft.threshold,
         );
-    ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
+    if (context.mounted) {
+      ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
+    }
   }
 }
 
@@ -319,10 +328,14 @@ class _CreateChallengeDialogState extends State<_CreateChallengeDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              controller: _titleController,
-              autofocus: true,
-              decoration: InputDecoration(hintText: l10n.challengesTitleHint),
+            DelayedFocusField(
+              delay: const Duration(milliseconds: 220),
+              builder: (_, focusNode) => TextField(
+                controller: _titleController,
+                focusNode: focusNode,
+                autofocus: false,
+                decoration: InputDecoration(hintText: l10n.challengesTitleHint),
+              ),
             ),
             const SizedBox(height: 14),
             Text(

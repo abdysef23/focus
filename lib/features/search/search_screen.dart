@@ -14,6 +14,7 @@ import '../../data/repositories/today_repository.dart';
 import '../../data/sync/sync_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../hub/inbox_screen.dart';
+import '../shared/keyboard_spacer.dart';
 import '../timer/focus_timer_screen.dart';
 import '../timer/timer_controller.dart';
 import '../today/widgets/today_sheets.dart';
@@ -65,8 +66,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       FROM tasks
       WHERE user_id = ?
         AND deleted_at IS NULL
+        AND bucket != 'inbox'
         AND (LOWER(title) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(note, '')) LIKE ? ESCAPE '\\')
-      ORDER BY date DESC, created_at DESC
+      ORDER BY COALESCE(date, planned_week_start, '') DESC, created_at DESC
       LIMIT 50
       ''',
       variables: [
@@ -79,10 +81,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final inboxRows = await db.customSelect(
       '''
       SELECT *
-      FROM inbox_items
+      FROM tasks
       WHERE user_id = ?
         AND deleted_at IS NULL
-        AND is_archived = 0
+        AND bucket = 'inbox'
+        AND is_completed = 0
         AND (LOWER(title) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(note, '')) LIKE ? ESCAPE '\\')
       ORDER BY created_at DESC
       LIMIT 50
@@ -113,7 +116,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
     return _SearchResults(
       tasks: [for (final r in taskRows) db.tasks.map(r.data)],
-      inboxItems: [for (final r in inboxRows) db.inboxItems.map(r.data)],
+      inboxItems: [for (final r in inboxRows) db.tasks.map(r.data)],
       logs: [for (final r in logRows) db.dailyLogs.map(r.data)],
     );
   }
@@ -208,17 +211,21 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             children: [
               Padding(
                 padding: EdgeInsets.all(tokens.pagePadding),
-                child: TextField(
-                  controller: _queryCtrl,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    hintText: l10n.searchHint,
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(tokens.cardRadius),
+                child: DelayedFocusField(
+                  delay: const Duration(milliseconds: 260),
+                  builder: (_, focusNode) => TextField(
+                    controller: _queryCtrl,
+                    focusNode: focusNode,
+                    autofocus: false,
+                    decoration: InputDecoration(
+                      hintText: l10n.searchHint,
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(tokens.cardRadius),
+                      ),
                     ),
+                    onChanged: _onQueryChanged,
                   ),
-                  onChanged: _onQueryChanged,
                 ),
               ),
               Expanded(
@@ -253,48 +260,86 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                     margin: const EdgeInsets.only(bottom: 8),
                                     child: ListTile(
                                       title: Text(t.title),
-                                      subtitle: Text(t.date),
+                                      subtitle: Text(t.date ?? ''),
                                       onTap: () => _onTapTask(t),
                                       trailing: t.isCompleted
                                           ? Icon(
                                               Icons.check_circle_rounded,
                                               color: tokens.successColor,
                                             )
-                                          : IconButton(
-                                              icon: const Icon(
-                                                Icons.play_arrow_rounded,
-                                              ),
-                                              onPressed: () async {
-                                                final timerCtrl = ref.read(
+                                          : Builder(
+                                              builder: (btnCtx) {
+                                                final activeTimer = ref.watch(
                                                   timerControllerProvider
-                                                      .notifier,
-                                                );
-                                                final hasActive = ref
-                                                    .read(
-                                                      timerControllerProvider,
-                                                    )
-                                                    .hasActiveSession;
-                                                if (hasActive) {
-                                                  await timerCtrl.switchTask(
-                                                    newTaskId: t.id,
-                                                    newTaskTitle: t.title,
-                                                    newProjectId: t.projectId,
-                                                  );
-                                                } else {
-                                                  await timerCtrl.start(
-                                                    taskId: t.id,
-                                                    taskTitle: t.title,
-                                                    projectId: t.projectId,
-                                                    plannedMinutes:
-                                                        t.customPomodoroMin,
-                                                  );
-                                                }
-                                                if (!context.mounted) return;
-                                                Navigator.of(context).push(
-                                                  MaterialPageRoute<void>(
-                                                    builder: (_) =>
-                                                        const FocusTimerScreen(),
+                                                      .select(
+                                                    (s) => (
+                                                      active: s.status ==
+                                                              TimerStatus
+                                                                  .running ||
+                                                          s.status ==
+                                                              TimerStatus
+                                                                  .paused,
+                                                      taskId: s.taskId,
+                                                    ),
                                                   ),
+                                                );
+                                                final blocked =
+                                                    activeTimer.active &&
+                                                        activeTimer.taskId !=
+                                                            t.id;
+                                                return IconButton(
+                                                  tooltip: blocked
+                                                      ? l10n
+                                                          .timerStopFirstToSwitchTask
+                                                      : l10n.todayStartPomodoro,
+                                                  icon: Icon(
+                                                    Icons.play_arrow_rounded,
+                                                    color: blocked
+                                                        ? theme.disabledColor
+                                                        : null,
+                                                  ),
+                                                  onPressed: blocked
+                                                      ? null
+                                                      : () async {
+                                                          final allowed = await ref
+                                                              .read(
+                                                                timerControllerProvider
+                                                                    .notifier,
+                                                              )
+                                                              .startOrSwitchTask(
+                                                                taskId: t.id,
+                                                                taskTitle:
+                                                                    t.title,
+                                                                projectId:
+                                                                    t.projectId,
+                                                                customPomodoroMin:
+                                                                    t.customPomodoroMin,
+                                                              );
+                                                          if (!btnCtx.mounted) {
+                                                            return;
+                                                          }
+                                                          if (!allowed) {
+                                                            ScaffoldMessenger
+                                                                .of(btnCtx)
+                                                              ..clearSnackBars()
+                                                              ..showSnackBar(
+                                                                SnackBar(
+                                                                  content: Text(
+                                                                    l10n.timerStopFirstToSwitchTask,
+                                                                  ),
+                                                                ),
+                                                              );
+                                                            return;
+                                                          }
+                                                          Navigator.of(btnCtx)
+                                                              .push(
+                                                            MaterialPageRoute<
+                                                                void>(
+                                                              builder: (_) =>
+                                                                  const FocusTimerScreen(),
+                                                            ),
+                                                          );
+                                                        },
                                                 );
                                               },
                                             ),
@@ -370,7 +415,7 @@ class _SearchResults {
   });
 
   final List<TaskItem> tasks;
-  final List<InboxItem> inboxItems;
+  final List<TaskItem> inboxItems;
   final List<DailyLog> logs;
 
   bool get isEmpty => tasks.isEmpty && inboxItems.isEmpty && logs.isEmpty;

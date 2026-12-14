@@ -79,6 +79,14 @@ class Settings extends Table {
       boolean().withDefault(const Constant(false))();
   IntColumn get endingSoonAlertMin =>
       integer().withDefault(const Constant(1))();
+  // Phase 5D-1A-i capacity & weekly review columns
+  IntColumn get dailyFocusBudgetMin =>
+      integer().withDefault(const Constant(300))();
+  IntColumn get effectiveDayHours =>
+      integer().withDefault(const Constant(10))();
+  IntColumn get defaultTaskEstimateMin =>
+      integer().withDefault(const Constant(0))();
+  IntColumn get weeklyReviewDay => integer().withDefault(const Constant(5))();
   TextColumn get createdAt => text().map(const UtcDateTimeConverter())();
   TextColumn get updatedAt => text().map(const UtcDateTimeConverter())();
   TextColumn get serverUpdatedAt =>
@@ -89,6 +97,14 @@ class Settings extends Table {
 
   @override
   Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+        'CHECK (daily_focus_budget_min >= 30 AND daily_focus_budget_min <= 960)',
+        'CHECK (effective_day_hours >= 1 AND effective_day_hours <= 24)',
+        'CHECK (default_task_estimate_min >= 0 AND default_task_estimate_min <= 180)',
+        'CHECK (weekly_review_day >= 1 AND weekly_review_day <= 7)',
+      ];
 }
 
 @DataClassName('Project')
@@ -189,7 +205,9 @@ class Tasks extends Table {
   TextColumn get id => text()();
   TextColumn get userId => text()();
   TextColumn get title => text()();
-  TextColumn get date => text()();
+  TextColumn get date => text().nullable()();
+  TextColumn get bucket => text().withDefault(const Constant('scheduled'))();
+  TextColumn get plannedWeekStart => text().nullable()();
   BoolColumn get isCompleted => boolean().withDefault(const Constant(false))();
   TextColumn get completedAt =>
       text().nullable().map(const UtcDateTimeConverter())();
@@ -202,6 +220,9 @@ class Tasks extends Table {
   IntColumn get customPomodoroMin => integer().nullable()();
   IntColumn get priority => integer().withDefault(const Constant(0))();
   TextColumn get note => text().nullable()();
+  BoolColumn get isTopPriority =>
+      boolean().withDefault(const Constant(false))();
+  IntColumn get deferCount => integer().withDefault(const Constant(0))();
   TextColumn get createdAt => text().map(const UtcDateTimeConverter())();
   TextColumn get updatedAt => text().map(const UtcDateTimeConverter())();
   TextColumn get serverUpdatedAt =>
@@ -212,6 +233,12 @@ class Tasks extends Table {
 
   @override
   Set<Column<Object>> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => [
+        'CHECK (defer_count >= 0)',
+        "CHECK ((bucket = 'scheduled' AND date IS NOT NULL AND planned_week_start IS NULL) OR (bucket = 'this_week' AND date IS NULL AND planned_week_start IS NOT NULL) OR (bucket IN ('inbox', 'someday') AND date IS NULL AND planned_week_start IS NULL))",
+      ];
 }
 
 @DataClassName('Challenge')
@@ -371,6 +398,31 @@ class ActiveTimers extends Table {
       text().nullable().map(const UtcDateTimeConverter())();
   IntColumn get accumulatedPausedSec =>
       integer().withDefault(const Constant(0))();
+  TextColumn get phase => text().withDefault(const Constant('focus'))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DataClassName('CalendarEvent')
+class CalendarEvents extends Table {
+  TextColumn get id => text()();
+  TextColumn get userId => text()();
+  TextColumn get title => text()();
+  TextColumn get startDate => text()();
+  TextColumn get endDate => text().nullable()();
+  TextColumn get startTime => text()();
+  TextColumn get endTime => text()();
+  TextColumn get daysOfWeek =>
+      text().nullable().map(const IntListConverter())();
+  TextColumn get note => text().nullable()();
+  TextColumn get createdAt => text().map(const UtcDateTimeConverter())();
+  TextColumn get updatedAt => text().map(const UtcDateTimeConverter())();
+  TextColumn get serverUpdatedAt =>
+      text().nullable().map(const UtcDateTimeConverter())();
+  TextColumn get deletedAt =>
+      text().nullable().map(const UtcDateTimeConverter())();
+  BoolColumn get isSynced => boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -392,6 +444,7 @@ class ActiveTimers extends Table {
     BlockedApps,
     DailyStats,
     ActiveTimers,
+    CalendarEvents,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -417,10 +470,12 @@ class AppDatabase extends _$AppDatabase {
 
   BackupArtifacts? lastPreMigrationBackup;
 
-  @override
-  int get schemaVersion => 3;
+  static const int currentSchemaVersion = 5;
 
-  static const int localTableCount = 14;
+  @override
+  int get schemaVersion => currentSchemaVersion;
+
+  static const int localTableCount = 15;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -429,18 +484,17 @@ class AppDatabase extends _$AppDatabase {
           await _createIndexesAndTriggers();
         },
         onUpgrade: (Migrator m, int from, int to) async {
-          if (from < to) {
-            // Mandatory safety backup before modifying any local table/index.
-            try {
-              lastPreMigrationBackup =
-                  await LocalBackupService(this).createLocalBackup(
-                backupDir: _preMigrationBackupDir,
-                sqliteFilePath: _sqliteFilePath,
-                prefix: 'pre_upgrade_v${from}_to_v$to',
-              );
-            } catch (_) {
-              // Do not block opening in environments without filesystem access.
-            }
+          if (from < to &&
+              (_preMigrationBackupDir != null || _sqliteFilePath != null)) {
+            // When explicitly opened via withBackup, require backup without
+            // silently swallowing errors. Production app startup validates and
+            // runs backup before Drift ever opens via PreMigrationSafety.
+            lastPreMigrationBackup =
+                await LocalBackupService(this).createLocalBackup(
+              backupDir: _preMigrationBackupDir,
+              sqliteFilePath: _sqliteFilePath,
+              prefix: 'pre_upgrade_v${from}_to_v$to',
+            );
           }
 
           if (from < 2) {
@@ -481,9 +535,83 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(pomodoroSessions, pomodoroSessions.isManual);
           }
 
-          if (from < 3) {
-            await _createIndexesAndTriggers();
+          if (from < 4) {
+            await m.createTable(calendarEvents);
           }
+
+          if (from < 5) {
+            await m.alterTable(
+              TableMigration(
+                tasks,
+                newColumns: [
+                  tasks.bucket,
+                  tasks.plannedWeekStart,
+                  tasks.isTopPriority,
+                  tasks.deferCount,
+                ],
+              ),
+            );
+            await m.alterTable(
+              TableMigration(
+                settings,
+                newColumns: [
+                  settings.dailyFocusBudgetMin,
+                  settings.effectiveDayHours,
+                  settings.defaultTaskEstimateMin,
+                  settings.weeklyReviewDay,
+                ],
+              ),
+            );
+            if (!await _columnExists('active_timers', 'phase')) {
+              await m.addColumn(activeTimers, activeTimers.phase);
+            }
+
+            await customStatement('DROP INDEX IF EXISTS idx_tasks_user_date;');
+            await customStatement(
+              'DROP TRIGGER IF EXISTS trg_tasks_single_level_insert;',
+            );
+            await customStatement(
+              'DROP TRIGGER IF EXISTS trg_tasks_single_level_update;',
+            );
+            await customStatement(
+              'DROP TRIGGER IF EXISTS trg_recurring_tasks_single_level_insert;',
+            );
+            await customStatement(
+              'DROP TRIGGER IF EXISTS trg_recurring_tasks_single_level_update;',
+            );
+
+            await transaction(() async {
+              await customStatement('''
+                INSERT INTO tasks (
+                  id, user_id, title, date, bucket, planned_week_start,
+                  is_completed, completed_at, parent_task_id, recurring_task_id,
+                  carried_from_task_id, sort_order, project_id, estimated_minutes,
+                  custom_pomodoro_min, priority, note, is_top_priority, defer_count,
+                  created_at, updated_at, server_updated_at, deleted_at, is_synced
+                )
+                SELECT
+                  id, user_id, title, NULL, 'inbox', NULL,
+                  0, NULL, NULL, NULL,
+                  NULL, 0, project_id, estimated_minutes,
+                  NULL, priority, note, 0, 0,
+                  created_at, updated_at, NULL, NULL, 0
+                FROM inbox_items
+                WHERE is_archived = 0 AND deleted_at IS NULL
+                ON CONFLICT(id) DO NOTHING;
+              ''');
+
+              await customStatement('''
+                UPDATE inbox_items
+                SET is_archived = 1,
+                    is_synced = 1
+                WHERE is_archived = 0
+                  AND deleted_at IS NULL
+                  AND EXISTS (SELECT 1 FROM tasks WHERE tasks.id = inbox_items.id);
+              ''');
+            });
+          }
+
+          await _createIndexesAndTriggers();
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA busy_timeout = 5000;');
@@ -507,7 +635,7 @@ class AppDatabase extends _$AppDatabase {
       'CREATE INDEX IF NOT EXISTS idx_recurring_tasks_pull ON recurring_tasks (user_id, server_updated_at);',
       'CREATE INDEX IF NOT EXISTS idx_recurring_tasks_parent ON recurring_tasks (parent_recurring_id);',
       'CREATE INDEX IF NOT EXISTS idx_tasks_pull ON tasks (user_id, server_updated_at);',
-      'CREATE INDEX IF NOT EXISTS idx_tasks_user_date ON tasks (user_id, date);',
+      'CREATE INDEX IF NOT EXISTS idx_tasks_user_bucket_date ON tasks (user_id, bucket, date);',
       'CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks (parent_task_id);',
       'CREATE INDEX IF NOT EXISTS idx_tasks_project_id ON tasks (project_id);',
       'CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_recurring_date_unique ON tasks (recurring_task_id, date) WHERE deleted_at IS NULL AND recurring_task_id IS NOT NULL;',
@@ -524,6 +652,8 @@ class AppDatabase extends _$AppDatabase {
       'CREATE INDEX IF NOT EXISTS idx_pomodoro_sessions_project_id ON pomodoro_sessions (project_id);',
       'CREATE INDEX IF NOT EXISTS idx_time_waste_entries_pull ON time_waste_entries (user_id, server_updated_at);',
       'CREATE INDEX IF NOT EXISTS idx_time_waste_entries_user_date ON time_waste_entries (user_id, date);',
+      'CREATE INDEX IF NOT EXISTS idx_calendar_events_pull ON calendar_events (user_id, server_updated_at);',
+      'CREATE INDEX IF NOT EXISTS idx_calendar_events_user_dates ON calendar_events (user_id, start_date, end_date);',
 
       // Partial indexes for fast unsynced row scans & countUnsyncedRows
       'CREATE INDEX IF NOT EXISTS idx_settings_unsynced ON settings (user_id) WHERE is_synced = 0;',
@@ -537,6 +667,7 @@ class AppDatabase extends _$AppDatabase {
       'CREATE INDEX IF NOT EXISTS idx_weekly_reviews_unsynced ON weekly_reviews (user_id) WHERE is_synced = 0;',
       'CREATE INDEX IF NOT EXISTS idx_pomodoro_sessions_unsynced ON pomodoro_sessions (user_id) WHERE is_synced = 0;',
       'CREATE INDEX IF NOT EXISTS idx_time_waste_entries_unsynced ON time_waste_entries (user_id) WHERE is_synced = 0;',
+      'CREATE INDEX IF NOT EXISTS idx_calendar_events_unsynced ON calendar_events (user_id) WHERE is_synced = 0;',
 
       // Enforce 1-level subtasks on tasks (INSERT + UPDATE)
       '''
@@ -616,6 +747,11 @@ class AppDatabase extends _$AppDatabase {
     for (final sql in statements) {
       await customStatement(sql);
     }
+  }
+
+  Future<bool> _columnExists(String tableName, String columnName) async {
+    final rows = await customSelect('PRAGMA table_info("$tableName");').get();
+    return rows.any((row) => row.data['name'] == columnName);
   }
 
   static QueryExecutor _openConnection() {

@@ -36,78 +36,9 @@ import 'package:muhasabat_al_nafs/main.dart';
 // ignore: depend_on_referenced_packages
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
-class _SpyRemoteGateway implements RemoteSyncGateway {
-  int requestCount = 0;
-  int serverSchemaVersion = 2;
-  final Map<String, Map<String, Map<String, dynamic>>> tables = {};
-  int _tick = 0;
+import 'helpers/in_memory_rpc_gateway.dart';
 
-  @override
-  Future<int?> fetchServerSchemaVersion() async {
-    requestCount++;
-    return serverSchemaVersion;
-  }
-
-  @override
-  Future<List<Map<String, dynamic>>> pullDelta({
-    required String table,
-    required String columns,
-    required String userId,
-    required String? cursorIso,
-    String? cursorId,
-    required int limit,
-  }) async {
-    requestCount++;
-    final store = tables[table] ?? const {};
-    final cursor = cursorIso == null ? null : DateTime.parse(cursorIso).toUtc();
-    final matching = store.values.where((r) {
-      if (r['user_id'] != userId) return false;
-      if (cursor == null) return true;
-      final srv = DateTime.parse(r['server_updated_at'] as String).toUtc();
-      if (srv.isAfter(cursor)) return true;
-      if (srv.isAtSameMomentAs(cursor) && cursorId != null) {
-        return (r['id'] as String).compareTo(cursorId) > 0;
-      }
-      return false;
-    }).toList()
-      ..sort((a, b) {
-        final cmp = (a['server_updated_at'] as String)
-            .compareTo(b['server_updated_at'] as String);
-        if (cmp != 0) return cmp;
-        return (a['id'] as String).compareTo(b['id'] as String);
-      });
-    return matching
-        .take(limit)
-        .map((e) => Map<String, dynamic>.from(e))
-        .toList();
-  }
-
-  @override
-  Future<void> upsertBatch({
-    required String table,
-    required List<Map<String, dynamic>> rows,
-  }) async {
-    requestCount++;
-    final store = tables.putIfAbsent(table, () => {});
-    for (final row in rows) {
-      _tick++;
-      final copy = Map<String, dynamic>.from(row);
-      copy['server_updated_at'] = DateTime.utc(2026, 12, 11, 15)
-          .add(Duration(seconds: _tick))
-          .toIso8601String();
-      store[copy['id'] as String] = copy;
-    }
-  }
-
-  @override
-  Future<void> deleteOldTombstones({
-    required String table,
-    required String userId,
-    required String cutoffIso,
-  }) async {
-    requestCount++;
-  }
-}
+typedef _SpyRemoteGateway = InMemoryRpcSyncGateway;
 
 void main() {
   setUpAll(() {
@@ -1108,13 +1039,13 @@ void main() {
 
       // Tombstone cleanup ran on first sync and recorded timestamp;
       // second immediate sync should throttle cleanup (0 deleteOldTombstones requests).
-      final requestsFirstRun = gateway.requestCount;
       gateway.requestCount = 0;
 
       await syncEngine.synchronize(userId);
-      expect(requestsFirstRun, greaterThan(gateway.requestCount));
-      // 1 schema check + 11 table pulls + 0 pushes + 0 tombstone cleanups = 12.
-      expect(gateway.requestCount, 12);
+      // 1 schema check + 1 batched sync_pull_delta RPC + 0 pushes = 2 requests,
+      // and 0 remote tombstone deletions.
+      expect(gateway.requestCount, 2);
+      expect(gateway.deleteOldTombstonesCalls, 0);
     });
 
     test('SyncEngine preserves isSynced=false in _mergeRemoteDailyLog when local scalars are newer even with identical notes',
@@ -1466,15 +1397,21 @@ void main() {
           DateTime.utc(2026, 12, 11, 15, 0, 0).toIso8601String();
       final createdTs = DateTime.utc(2026, 12, 11, 10, 0, 0).toIso8601String();
 
-      gateway.tables['inbox_items'] = {
+      gateway.tables['tasks'] = {
         for (var i = 0; i < 505; i++)
           'item-${i.toString().padLeft(4, '0')}': {
             'id': 'item-${i.toString().padLeft(4, '0')}',
             'user_id': userId,
             'title': 'Bulk Item $i',
+            'date': null,
+            'bucket': 'inbox',
+            'planned_week_start': null,
+            'is_completed': false,
+            'sort_order': i,
             'estimated_minutes': 0,
             'priority': 0,
-            'is_archived': false,
+            'is_top_priority': false,
+            'defer_count': 0,
             'created_at': createdTs,
             'updated_at': createdTs,
             'server_updated_at': tiedServerTs,
@@ -1484,7 +1421,7 @@ void main() {
       final engine = SyncEngine(db: db, prefs: prefs, remote: gateway);
       await engine.synchronize(userId);
 
-      final pulled = await (db.select(db.inboxItems)
+      final pulled = await (db.select(db.tasks)
             ..where((t) => t.userId.equals(userId)))
           .get();
       expect(pulled, hasLength(505));
@@ -1504,7 +1441,9 @@ void main() {
           await todayRepo.moveOldOverdueToInbox('2026-12-11', olderThanDays: 7);
       expect(moved, 1);
 
-      final inbox = await db.select(db.inboxItems).get();
+      final inbox = await (db.select(db.tasks)
+            ..where((t) => t.bucket.equals('inbox')))
+          .get();
       expect(inbox, hasLength(1));
       expect(inbox.single.title, 'Old Overdue');
 
@@ -1528,46 +1467,30 @@ class _MidFlightMutatingGateway implements RemoteSyncGateway {
   Future<int?> fetchServerSchemaVersion() => inner.fetchServerSchemaVersion();
 
   @override
-  Future<List<Map<String, dynamic>>> pullDelta({
-    required String table,
-    required String columns,
-    required String userId,
-    required String? cursorIso,
-    String? cursorId,
-    required int limit,
+  Future<Map<String, dynamic>> syncPullDelta({
+    required int clientSchemaVersion,
+    required Map<String, dynamic> cursors,
   }) =>
-      inner.pullDelta(
-        table: table,
-        columns: columns,
-        userId: userId,
-        cursorIso: cursorIso,
-        cursorId: cursorId,
-        limit: limit,
+      inner.syncPullDelta(
+        clientSchemaVersion: clientSchemaVersion,
+        cursors: cursors,
       );
 
   @override
-  Future<void> upsertBatch({
-    required String table,
-    required List<Map<String, dynamic>> rows,
+  Future<Map<String, dynamic>> syncPushBatch({
+    required int clientSchemaVersion,
+    required Map<String, List<Map<String, dynamic>>> payload,
   }) async {
-    await inner.upsertBatch(table: table, rows: rows);
-    if (table == 'tasks' && !_mutated) {
+    final res = await inner.syncPushBatch(
+      clientSchemaVersion: clientSchemaVersion,
+      payload: payload,
+    );
+    if ((payload['tasks']?.isNotEmpty ?? false) && !_mutated) {
       _mutated = true;
       await onUpsertTasks();
     }
+    return res;
   }
-
-  @override
-  Future<void> deleteOldTombstones({
-    required String table,
-    required String userId,
-    required String cutoffIso,
-  }) =>
-      inner.deleteOldTombstones(
-        table: table,
-        userId: userId,
-        cutoffIso: cutoffIso,
-      );
 }
 
 class _CountingAnalyticsRepository extends AnalyticsRepository {

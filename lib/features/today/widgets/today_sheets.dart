@@ -6,6 +6,7 @@ import '../../../core/utils/logical_date.dart';
 import '../../../core/utils/waste_reason_helper.dart';
 import '../../../data/local/database.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../shared/keyboard_spacer.dart';
 import '../today_providers.dart';
 
 Future<String?> showAddTaskDialog(
@@ -47,14 +48,18 @@ class _AddTaskDialogState extends State<_AddTaskDialog> {
             ? l10n.todayAddSubtaskDialogTitle
             : l10n.todayAddTaskDialogTitle,
       ),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        textInputAction: TextInputAction.done,
-        decoration: InputDecoration(
-          hintText: l10n.todayTaskTitleHint,
+      content: DelayedFocusField(
+        delay: const Duration(milliseconds: 220),
+        builder: (_, focusNode) => TextField(
+          controller: _controller,
+          focusNode: focusNode,
+          autofocus: false,
+          textInputAction: TextInputAction.done,
+          decoration: InputDecoration(
+            hintText: l10n.todayTaskTitleHint,
+          ),
+          onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
         ),
-        onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
       ),
       actions: [
         TextButton(
@@ -104,12 +109,7 @@ class _QuickCaptureSheetState extends State<_QuickCaptureSheet> {
     final tokens = theme.extension<AppDesignTokens>()!;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        tokens.pagePadding,
-        tokens.pagePadding,
-        tokens.pagePadding,
-        MediaQuery.viewInsetsOf(context).bottom + tokens.pagePadding,
-      ),
+      padding: EdgeInsets.all(tokens.pagePadding),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -121,15 +121,19 @@ class _QuickCaptureSheetState extends State<_QuickCaptureSheet> {
             ),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            maxLines: 3,
-            minLines: 2,
-            decoration: InputDecoration(
-              hintText: l10n.todayQuickCaptureHint,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(tokens.chipRadius),
+          DelayedFocusField(
+            delay: const Duration(milliseconds: 280),
+            builder: (_, focusNode) => TextField(
+              controller: _controller,
+              focusNode: focusNode,
+              autofocus: false,
+              maxLines: 3,
+              minLines: 2,
+              decoration: InputDecoration(
+                hintText: l10n.todayQuickCaptureHint,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(tokens.chipRadius),
+                ),
               ),
             ),
           ),
@@ -149,6 +153,7 @@ class _QuickCaptureSheetState extends State<_QuickCaptureSheet> {
               ),
             ],
           ),
+          const _KeyboardSpacer(),
         ],
       ),
     );
@@ -225,12 +230,7 @@ class _TimeWasteSheetState extends State<_TimeWasteSheet> {
     final tokens = theme.extension<AppDesignTokens>()!;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        tokens.pagePadding,
-        tokens.pagePadding,
-        tokens.pagePadding,
-        MediaQuery.viewInsetsOf(context).bottom + tokens.pagePadding,
-      ),
+      padding: EdgeInsets.all(tokens.pagePadding),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -353,6 +353,7 @@ class _TimeWasteSheetState extends State<_TimeWasteSheet> {
                   ),
                 ),
             ],
+            const _KeyboardSpacer(),
           ],
         ),
       ),
@@ -448,12 +449,7 @@ class _CloseDaySheetState extends State<_CloseDaySheet> {
     final tokens = theme.extension<AppDesignTokens>()!;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        tokens.pagePadding,
-        tokens.pagePadding,
-        tokens.pagePadding,
-        MediaQuery.viewInsetsOf(context).bottom + tokens.pagePadding,
-      ),
+      padding: EdgeInsets.all(tokens.pagePadding),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -547,6 +543,7 @@ class _CloseDaySheetState extends State<_CloseDaySheet> {
               icon: const Icon(Icons.nightlight_round_outlined),
               label: Text(l10n.closeDaySaveButton),
             ),
+            const _KeyboardSpacer(),
           ],
         ),
       ),
@@ -632,7 +629,7 @@ class _TaskEditorSheetState extends ConsumerState<_TaskEditorSheet> {
   late final TextEditingController _noteCtrl;
   String? _projectId;
   late int _priority;
-  late String _targetDate;
+  String? _targetDate;
 
   @override
   void initState() {
@@ -663,8 +660,8 @@ class _TaskEditorSheetState extends ConsumerState<_TaskEditorSheet> {
     super.dispose();
   }
 
-  Future<void> _pickDate() async {
-    final initialUtc = LogicalDate.parseYmdUtc(_targetDate);
+  Future<void> _pickDate(String fallbackDate) async {
+    final initialUtc = LogicalDate.parseYmdUtc(_targetDate ?? fallbackDate);
     final initial = DateTime(initialUtc.year, initialUtc.month, initialUtc.day);
     final picked = await showDatePicker(
       context: context,
@@ -690,12 +687,7 @@ class _TaskEditorSheetState extends ConsumerState<_TaskEditorSheet> {
     final nextWeekYmd = LogicalDate.addDays(todayYmd, 7);
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        tokens.pagePadding,
-        tokens.pagePadding,
-        tokens.pagePadding,
-        MediaQuery.viewInsetsOf(context).bottom + tokens.pagePadding,
-      ),
+      padding: EdgeInsets.all(tokens.pagePadding),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -720,7 +712,7 @@ class _TaskEditorSheetState extends ConsumerState<_TaskEditorSheet> {
             if (widget.task.parentTaskId == null) ...[
               const SizedBox(height: 12),
               Text(
-                '${l10n.todayRescheduleLabel}: $_targetDate',
+                '${l10n.todayRescheduleLabel}: ${_targetDate ?? '—'}',
                 style: theme.textTheme.labelLarge,
               ),
               const SizedBox(height: 6),
@@ -748,7 +740,7 @@ class _TaskEditorSheetState extends ConsumerState<_TaskEditorSheet> {
                   ActionChip(
                     avatar: const Icon(Icons.calendar_today_rounded, size: 16),
                     label: Text(l10n.todayReschedulePickDate),
-                    onPressed: _pickDate,
+                    onPressed: () => _pickDate(todayYmd),
                   ),
                 ],
               ),
@@ -874,9 +866,21 @@ class _TaskEditorSheetState extends ConsumerState<_TaskEditorSheet> {
               },
               child: Text(l10n.saveAction),
             ),
+            const _KeyboardSpacer(),
           ],
         ),
       ),
     );
+  }
+}
+
+/// Isolates keyboard `viewInsets.bottom` rebuilds to a leaf widget so the
+/// surrounding bottom sheet inputs and selectors never rebuild per keyboard frame.
+class _KeyboardSpacer extends StatelessWidget {
+  const _KeyboardSpacer();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(height: MediaQuery.viewInsetsOf(context).bottom);
   }
 }

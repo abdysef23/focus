@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/audio/audio_service.dart';
 import '../../core/theme/design_directions.dart';
 import '../../core/theme/project_visuals.dart';
 import '../../core/utils/logical_date.dart';
@@ -17,7 +19,9 @@ import '../../data/repositories/projects_repository.dart';
 import '../../data/repositories/today_repository.dart';
 import '../../data/sync/sync_service.dart';
 import '../../l10n/app_localizations.dart';
+import '../shared/keyboard_spacer.dart';
 import '../today/today_providers.dart';
+import 'timer_background_service.dart';
 import 'timer_controller.dart';
 
 class FocusTimerScreen extends ConsumerStatefulWidget {
@@ -31,34 +35,35 @@ class FocusTimerScreen extends ConsumerStatefulWidget {
 }
 
 class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen> {
-  late final AppLifecycleListener _lifecycleListener;
-
-  @override
-  void initState() {
-    super.initState();
-    _lifecycleListener = AppLifecycleListener(
-      onResume: () =>
-          ref.read(timerControllerProvider.notifier).syncClockOnResume(),
-    );
-  }
-
-  @override
-  void dispose() {
-    _lifecycleListener.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final tokens = theme.extension<AppDesignTokens>()!;
 
+    // Listen once per ending-soon crossing to notify foreground user cleanly.
+    ref.listen<int>(
+      timerControllerProvider.select((s) => s.endingSoonTick),
+      (prev, next) {
+        if (prev != null && next > prev && mounted) {
+          unawaited(SystemSound.play(SystemSoundType.alert));
+          ScaffoldMessenger.of(context)
+            ..clearSnackBars()
+            ..showSnackBar(
+              SnackBar(content: Text(l10n.timerEndingSoonSnackbar)),
+            );
+        }
+      },
+    );
+
     // Watch only non-ticking fields so 1-second ticks do not rebuild the whole screen.
     final timerMeta = ref.watch(
       timerControllerProvider.select((s) => (
             status: s.status,
             mode: s.mode,
+            phase: s.phase,
+            nextSuggestedBreakMin: s.nextSuggestedBreakMin,
+            nextBreakIsLong: s.nextBreakIsLong,
             taskId: s.taskId,
             taskTitle: s.taskTitle,
             projectId: s.projectId,
@@ -66,6 +71,57 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen> {
             hasActiveSession: s.hasActiveSession,
           )),
     );
+    final bgState = ref.watch(timerBackgroundControllerProvider);
+    final noiseState = ref.watch(whiteNoiseControllerProvider);
+    final hasBackdrop = bgState.hasAtmosphericBackground;
+    final foregroundColor =
+        hasBackdrop ? Colors.white : theme.colorScheme.onSurface;
+    final mutedForegroundColor =
+        hasBackdrop ? Colors.white70 : theme.colorScheme.onSurfaceVariant;
+    final backdropOutlinedStyle = hasBackdrop
+        ? OutlinedButton.styleFrom(
+            foregroundColor: Colors.white,
+            backgroundColor: Colors.black.withValues(alpha: 0.38),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.58)),
+          )
+        : null;
+    final compactBackdropOutlinedStyle = hasBackdrop
+        ? OutlinedButton.styleFrom(
+            foregroundColor: Colors.white,
+            backgroundColor: Colors.black.withValues(alpha: 0.38),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.52)),
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          )
+        : OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          );
+    final primaryButtonStyle = hasBackdrop
+        ? FilledButton.styleFrom(
+            backgroundColor: Colors.white.withValues(alpha: 0.92),
+            foregroundColor: const Color(0xFF121619),
+            minimumSize: const Size(190, 52),
+            shape: const StadiumBorder(),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 28,
+              vertical: 14,
+            ),
+          )
+        : FilledButton.styleFrom(
+            minimumSize: const Size(190, 52),
+            shape: const StadiumBorder(),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 28,
+              vertical: 14,
+            ),
+          );
+    final secondaryFilledStyle = hasBackdrop
+        ? FilledButton.styleFrom(
+            backgroundColor: Colors.white.withValues(alpha: 0.92),
+            foregroundColor: const Color(0xFF121619),
+          )
+        : null;
     final controller = ref.read(timerControllerProvider.notifier);
     final projectsAsync = ref.watch(projectsWithStatsStreamProvider(false));
     final projectsById = {
@@ -122,101 +178,126 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen> {
                               minWidth: 48,
                               minHeight: 48,
                             ),
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.keyboard_arrow_down_rounded,
                               size: 28,
+                              color: foregroundColor,
                             ),
                             onPressed: () => Navigator.of(context).pop(),
                           ),
                           Expanded(
                             child: Text(
-                              l10n.timerScreenTitle,
+                              switch (timerMeta.phase) {
+                                TimerSessionPhase.focus => l10n.timerScreenTitle,
+                                TimerSessionPhase.shortBreak =>
+                                  l10n.timerPhaseShortBreak,
+                                TimerSessionPhase.longBreak =>
+                                  l10n.timerPhaseLongBreak,
+                              },
                               textAlign: TextAlign.center,
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w700,
+                                color: foregroundColor,
                               ),
                             ),
                           ),
-                          PopupMenuButton<String>(
-                            icon: const Icon(Icons.more_horiz_rounded),
+                          IconButton(
+                            tooltip: l10n.settingsTitle,
                             constraints: const BoxConstraints(
                               minWidth: 48,
                               minHeight: 48,
                             ),
-                            onSelected: (value) async {
-                              if (value == 'manual') {
-                                await _openManualSessionDialog(context);
-                              } else if (value == 'clear_task') {
-                                controller.selectTaskForIdle();
-                              }
-                            },
-                            itemBuilder: (_) => [
-                              PopupMenuItem(
-                                value: 'manual',
-                                child: Text(l10n.timerManualSessionButton),
-                              ),
-                              if (!timerMeta.hasActiveSession &&
-                                  timerMeta.taskId != null)
-                                PopupMenuItem(
-                                  value: 'clear_task',
-                                  child: Text(l10n.todayNoProject),
-                                ),
-                            ],
+                            icon: Icon(
+                              Icons.tune_rounded,
+                              color: foregroundColor,
+                            ),
+                            onPressed: () => _openTimerSettingsHubSheet(context),
                           ),
                         ],
                       ),
                     ),
 
-                  // Task Selector Pill (Image 1 layout reference)
+                  // Task Selector Pill (disabled while a timer session is active)
                   Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: tokens.pagePadding,
                       vertical: isShort ? 4 : 8,
                     ),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () => _openTaskPicker(context),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: tokens.subtleSurface,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: tokens.borderColor),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (activeProject != null) ...[
-                              Container(
-                                width: 10,
-                                height: 10,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: ProjectVisuals.parseColor(
-                                    activeProject.colorHex,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            Flexible(
-                              child: Text(
-                                timerMeta.taskTitle ??
-                                    l10n.timerSelectTaskPrompt,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
+                    child: Tooltip(
+                      message: timerMeta.hasActiveSession
+                          ? l10n.timerStopFirstToSwitchTask
+                          : l10n.timerSwitchTaskTitle,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: timerMeta.hasActiveSession
+                            ? null
+                            : () => _openTaskPicker(context),
+                        child: Opacity(
+                          opacity: timerMeta.hasActiveSession ? 0.62 : 1.0,
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: hasBackdrop
+                                  ? Colors.white.withValues(
+                                      alpha: timerMeta.hasActiveSession
+                                          ? 0.08
+                                          : 0.14,
+                                    )
+                                  : tokens.subtleSurface,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: hasBackdrop
+                                    ? Colors.white.withValues(alpha: 0.28)
+                                    : tokens.borderColor,
                               ),
                             ),
-                            const SizedBox(width: 6),
-                            const Icon(Icons.unfold_more_rounded, size: 18),
-                          ],
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (activeProject != null) ...[
+                                  Container(
+                                    width: 10,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: ProjectVisuals.parseColor(
+                                        activeProject.colorHex,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                Flexible(
+                                  child: Text(
+                                    timerMeta.taskTitle ??
+                                        l10n.timerSelectTaskPrompt,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: timerMeta.hasActiveSession
+                                          ? mutedForegroundColor
+                                          : foregroundColor,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Icon(
+                                  timerMeta.hasActiveSession
+                                      ? Icons.lock_outline_rounded
+                                      : Icons.unfold_more_rounded,
+                                  size: 18,
+                                  color: timerMeta.hasActiveSession
+                                      ? mutedForegroundColor
+                                      : foregroundColor,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -230,7 +311,10 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             RepaintBoundary(
-                              child: _TickingTimerRing(ringSize: ringSize),
+                              child: _TickingTimerRing(
+                                ringSize: ringSize,
+                                hasAtmosphericBackground: hasBackdrop,
+                              ),
                             ),
 
                             if (timerMeta.status == TimerStatus.idle &&
@@ -243,13 +327,22 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen> {
                                 alignment: WrapAlignment.center,
                                 children: [
                                   for (final preset in kDefaultTimerPresets)
-                                    ChoiceChip(
-                                      selected: timerMeta.plannedMinutes ==
-                                          preset.focusMin,
-                                      label: Text(preset.label),
-                                      onSelected: (_) => controller
-                                          .setPlannedMinutes(preset.focusMin),
-                                    ),
+                                    if (hasBackdrop)
+                                      _GlassPresetPill(
+                                        label: preset.label,
+                                        selected: timerMeta.plannedMinutes ==
+                                            preset.focusMin,
+                                        onTap: () => controller
+                                            .setPlannedMinutes(preset.focusMin),
+                                      )
+                                    else
+                                      ChoiceChip(
+                                        selected: timerMeta.plannedMinutes ==
+                                            preset.focusMin,
+                                        label: Text(preset.label),
+                                        onSelected: (_) => controller
+                                            .setPlannedMinutes(preset.focusMin),
+                                      ),
                                 ],
                               ),
                             ],
@@ -259,14 +352,7 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen> {
                             // Primary Controls
                             if (timerMeta.status == TimerStatus.idle)
                               FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size(190, 52),
-                                  shape: const StadiumBorder(),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 28,
-                                    vertical: 14,
-                                  ),
-                                ),
+                                style: primaryButtonStyle,
                                 onPressed: () => controller.start(),
                                 icon: const Icon(Icons.play_arrow_rounded),
                                 label: Text(l10n.timerStartFocus),
@@ -279,7 +365,9 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen> {
                                     style:
                                         theme.textTheme.titleMedium?.copyWith(
                                       fontWeight: FontWeight.w700,
-                                      color: tokens.successColor,
+                                      color: hasBackdrop
+                                          ? Colors.white
+                                          : tokens.successColor,
                                     ),
                                   ),
                                   const SizedBox(height: 12),
@@ -288,15 +376,64 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen> {
                                     runSpacing: 8,
                                     alignment: WrapAlignment.center,
                                     children: [
-                                      FilledButton.icon(
-                                        onPressed: () {
-                                          controller.dismissFinished();
-                                          controller.start();
-                                        },
-                                        icon: const Icon(Icons.replay_rounded),
-                                        label: Text(l10n.timerStartAnother),
-                                      ),
+                                      if (timerMeta.phase ==
+                                              TimerSessionPhase.focus &&
+                                          timerMeta.nextSuggestedBreakMin !=
+                                              null) ...[
+                                        FilledButton.icon(
+                                          style: secondaryFilledStyle,
+                                          onPressed: () =>
+                                              controller.startBreak(
+                                            isLong: timerMeta.nextBreakIsLong,
+                                            minutes:
+                                                timerMeta.nextSuggestedBreakMin,
+                                          ),
+                                          icon: const Icon(
+                                            Icons.free_breakfast_rounded,
+                                          ),
+                                          label: Text(
+                                            l10n.timerStartBreakButton(
+                                              timerMeta.nextSuggestedBreakMin!,
+                                            ),
+                                          ),
+                                        ),
+                                        OutlinedButton(
+                                          style: backdropOutlinedStyle,
+                                          onPressed: () =>
+                                              controller.skipBreak(),
+                                          child:
+                                              Text(l10n.timerSkipBreakButton),
+                                        ),
+                                      ] else
+                                        FilledButton.icon(
+                                          style: secondaryFilledStyle,
+                                          onPressed: () {
+                                            controller.dismissFinished();
+                                            controller.start();
+                                          },
+                                          icon:
+                                              const Icon(Icons.replay_rounded),
+                                          label: Text(
+                                            timerMeta.phase ==
+                                                    TimerSessionPhase.focus
+                                                ? l10n.timerStartAnother
+                                                : l10n.timerStartFocus,
+                                          ),
+                                        ),
                                       OutlinedButton(
+                                        style: backdropOutlinedStyle,
+                                        onPressed: () =>
+                                            controller.extendSession(5),
+                                        child: Text(
+                                          l10n.timerExtendFiveMinButton,
+                                        ),
+                                      ),
+                                      TextButton(
+                                        style: hasBackdrop
+                                            ? TextButton.styleFrom(
+                                                foregroundColor: Colors.white,
+                                              )
+                                            : null,
                                         onPressed: () {
                                           controller.dismissFinished();
                                           ref
@@ -311,16 +448,11 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen> {
                                 ],
                               )
                             else
-                              Wrap(
-                                spacing: 10,
-                                runSpacing: 10,
-                                alignment: WrapAlignment.center,
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
                                   FilledButton.icon(
-                                    style: FilledButton.styleFrom(
-                                      minimumSize: const Size(148, 52),
-                                      shape: const StadiumBorder(),
-                                    ),
+                                    style: primaryButtonStyle,
                                     onPressed: () {
                                       if (timerMeta.status ==
                                           TimerStatus.running) {
@@ -340,18 +472,65 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen> {
                                           : l10n.timerResume,
                                     ),
                                   ),
-                                  OutlinedButton.icon(
-                                    onPressed: () => _handleFinishEarly(
-                                      context,
-                                      ref.read(timerControllerProvider),
-                                    ),
-                                    icon: const Icon(Icons.stop_rounded),
-                                    label: Text(l10n.timerFinishSave),
-                                  ),
-                                  TextButton(
-                                    onPressed: () =>
-                                        _confirmDiscardSession(context),
-                                    child: Text(l10n.timerDiscard),
+                                  const SizedBox(height: 12),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    alignment: WrapAlignment.center,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      if (timerMeta.mode == TimerMode.countdown)
+                                        OutlinedButton(
+                                          style: compactBackdropOutlinedStyle,
+                                          onPressed: () =>
+                                              controller.extendSession(5),
+                                          child: Text(
+                                            l10n.timerExtendFiveMinButton,
+                                          ),
+                                        ),
+                                      if (timerMeta.phase !=
+                                          TimerSessionPhase.focus)
+                                        OutlinedButton(
+                                          style: compactBackdropOutlinedStyle,
+                                          onPressed: () =>
+                                              controller.skipBreak(),
+                                          child: Text(
+                                            l10n.timerSkipBreakButton,
+                                          ),
+                                        )
+                                      else
+                                        OutlinedButton.icon(
+                                          style: compactBackdropOutlinedStyle,
+                                          onPressed: () => _handleFinishEarly(
+                                            context,
+                                            ref.read(timerControllerProvider),
+                                          ),
+                                          icon: const Icon(
+                                            Icons.stop_rounded,
+                                            size: 18,
+                                          ),
+                                          label: Text(l10n.timerFinishSave),
+                                        ),
+                                      IconButton(
+                                        tooltip: l10n.timerDiscard,
+                                        constraints: const BoxConstraints(
+                                          minWidth: 44,
+                                          minHeight: 44,
+                                        ),
+                                        style: hasBackdrop
+                                            ? IconButton.styleFrom(
+                                                foregroundColor:
+                                                    mutedForegroundColor,
+                                                backgroundColor: Colors.black
+                                                    .withValues(alpha: 0.30),
+                                              )
+                                            : null,
+                                        onPressed: () =>
+                                            _confirmDiscardSession(context),
+                                        icon: const Icon(Icons.close_rounded),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -361,64 +540,47 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen> {
                     ),
                   ),
 
-                  // Bottom 4-Action Bar (dimmed while running to keep focus clean)
+                  // Bottom 2-Action Bar: Mode toggle (disabled while active) + White Noise (always enabled)
                   if (!isShort)
-                    IgnorePointer(
-                      ignoring: timerMeta.status == TimerStatus.running,
-                      child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 220),
-                        opacity:
-                            timerMeta.status == TimerStatus.running ? 0.32 : 1,
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            tokens.pagePadding,
-                            4,
-                            tokens.pagePadding,
-                            12,
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        tokens.pagePadding,
+                        4,
+                        tokens.pagePadding,
+                        12,
+                      ),
+                      child: Wrap(
+                        spacing: 24,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.spaceEvenly,
+                        children: [
+                          _BottomToolButton(
+                            icon: timerMeta.mode == TimerMode.countdown
+                                ? Icons.hourglass_bottom_rounded
+                                : Icons.timer_outlined,
+                            label: timerMeta.mode == TimerMode.countdown
+                                ? l10n.timerModeCountdown
+                                : l10n.timerModeStopwatch,
+                            foregroundOverride:
+                                hasBackdrop ? foregroundColor : null,
+                            onTap: timerMeta.hasActiveSession
+                                ? null
+                                : () => controller.setMode(
+                                      timerMeta.mode == TimerMode.countdown
+                                          ? TimerMode.stopwatch
+                                          : TimerMode.countdown,
+                                    ),
                           ),
-                          child: Wrap(
-                            spacing: 12,
-                            runSpacing: 8,
-                            alignment: WrapAlignment.spaceEvenly,
-                            children: [
-                              _BottomToolButton(
-                                icon: timerMeta.mode == TimerMode.countdown
-                                    ? Icons.hourglass_bottom_rounded
-                                    : Icons.timer_outlined,
-                                label: timerMeta.mode == TimerMode.countdown
-                                    ? l10n.timerModeCountdown
-                                    : l10n.timerModeStopwatch,
-                                onTap: timerMeta.hasActiveSession
-                                    ? null
-                                    : () => controller.setMode(
-                                          timerMeta.mode == TimerMode.countdown
-                                              ? TimerMode.stopwatch
-                                              : TimerMode.countdown,
-                                        ),
-                              ),
-                              _BottomToolButton(
-                                icon: Icons.tune_rounded,
-                                label: l10n.analyticsMinutesUnit(
-                                  timerMeta.plannedMinutes,
-                                ),
-                                onTap: timerMeta.hasActiveSession ||
-                                        timerMeta.mode == TimerMode.stopwatch
-                                    ? null
-                                    : () => _openCustomDurationSheet(context),
-                              ),
-                              _BottomToolButton(
-                                icon: Icons.swap_horiz_rounded,
-                                label: l10n.timerSwitchTaskTitle,
-                                onTap: () => _openTaskPicker(context),
-                              ),
-                              _BottomToolButton(
-                                icon: Icons.edit_calendar_outlined,
-                                label: l10n.timerManualSessionButton,
-                                onTap: () => _openManualSessionDialog(context),
-                              ),
-                            ],
+                          _BottomToolButton(
+                            icon: noiseState.isPlaying
+                                ? Icons.graphic_eq_rounded
+                                : Icons.music_note_rounded,
+                            label: l10n.timerWhiteNoiseTitle,
+                            foregroundOverride:
+                                hasBackdrop ? foregroundColor : null,
+                            onTap: () => _openWhiteNoiseSheet(context),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                 ],
@@ -429,11 +591,21 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen> {
       ),
     );
 
-    if (widget.embedded) return content;
+    final wrappedContent = AnnotatedRegion<SystemUiOverlayStyle>(
+      value: hasBackdrop || theme.brightness == Brightness.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      child: TimerBackgroundBackdrop(
+        bgState: bgState,
+        child: content,
+      ),
+    );
+
+    if (widget.embedded) return wrappedContent;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      body: content,
+      body: wrappedContent,
     );
   }
 
@@ -462,134 +634,38 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen> {
   }
 
   Future<void> _openCustomDurationSheet(BuildContext context) async {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final tokens = theme.extension<AppDesignTokens>()!;
     final controller = ref.read(timerControllerProvider.notifier);
-    var minutes = ref.read(timerControllerProvider).plannedMinutes;
-    final numCtrl = TextEditingController(text: '$minutes');
-
+    final initialMinutes = ref.read(timerControllerProvider).plannedMinutes;
     final picked = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (sheetCtx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          void updateMinutes(int next) {
-            final clamped = next.clamp(1, 180);
-            setSheetState(() {
-              minutes = clamped;
-              numCtrl.text = '$clamped';
-            });
-          }
-
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              tokens.pagePadding,
-              tokens.pagePadding,
-              tokens.pagePadding,
-              MediaQuery.viewInsetsOf(ctx).bottom + tokens.pagePadding,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  l10n.timerCustomDurationLabel(minutes),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    OutlinedButton(
-                      onPressed: () => updateMinutes(minutes - 5),
-                      child: const Text('-5'),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: numCtrl,
-                        keyboardType: TextInputType.number,
-                        textAlign: TextAlign.center,
-                        decoration: InputDecoration(
-                          labelText: l10n.timerMinutesInputLabel,
-                          border: OutlineInputBorder(
-                            borderRadius:
-                                BorderRadius.circular(tokens.chipRadius),
-                          ),
-                        ),
-                        onChanged: (v) {
-                          final parsed = int.tryParse(v.trim());
-                          if (parsed != null && parsed >= 1 && parsed <= 180) {
-                            setSheetState(() => minutes = parsed);
-                          }
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton(
-                      onPressed: () => updateMinutes(minutes + 5),
-                      child: const Text('+5'),
-                    ),
-                  ],
-                ),
-                Slider(
-                  value: minutes.toDouble(),
-                  min: 1,
-                  max: 180,
-                  divisions: 179,
-                  label: '$minutes',
-                  onChanged: (v) => updateMinutes(v.round()),
-                ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: () {
-                    final typed = int.tryParse(numCtrl.text.trim());
-                    final finalMin = (typed ?? minutes).clamp(1, 180);
-                    Navigator.of(sheetCtx).pop(finalMin);
-                  },
-                  child: Text(l10n.saveAction),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+      builder: (_) => _CustomDurationSheet(initialMinutes: initialMinutes),
     );
-    numCtrl.dispose();
-    if (picked != null) {
+    if (picked != null && mounted) {
       controller.setPlannedMinutes(picked);
     }
   }
 
   Future<void> _openTaskPicker(BuildContext context) async {
-    final hasActive = ref.read(timerControllerProvider).hasActiveSession;
+    if (ref.read(timerControllerProvider).hasActiveSession) return;
     final picked = await showModalBottomSheet<_PickedTimerTask>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _TimerTaskPickerSheet(
-        isRunningSession: hasActive,
+      builder: (_) => const _TimerTaskPickerSheet(
+        isRunningSession: false,
       ),
     );
-    if (picked == null) return;
-    final controller = ref.read(timerControllerProvider.notifier);
-    if (hasActive) {
-      await controller.switchTask(
-        newTaskId: picked.taskId,
-        newTaskTitle: picked.title,
-        newProjectId: picked.projectId,
-      );
-    } else {
-      controller.selectTaskForIdle(
-        taskId: picked.taskId,
-        taskTitle: picked.title,
-        projectId: picked.projectId,
-        customPomodoroMin: picked.customPomodoroMin,
-      );
-    }
+    if (picked == null || !mounted) return;
+    final current = ref.read(timerControllerProvider);
+    if (current.hasActiveSession) return;
+    ref.read(timerControllerProvider.notifier).selectTaskForIdle(
+          taskId: picked.taskId,
+          taskTitle: picked.title,
+          projectId: picked.projectId,
+          customPomodoroMin: picked.customPomodoroMin,
+        );
   }
 
   Future<void> _handleFinishEarly(
@@ -617,9 +693,10 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen> {
         elapsedMinutes: elapsedMin,
       ),
     );
-    if (result == null) return;
+    if (result == null || !mounted) return;
 
     await controller.finishAndSave(wasInterrupted: true);
+    if (!mounted) return;
 
     if (result.wasteReason != null && result.wasteMinutes > 0) {
       final todayRepo = ref.read(todayRepositoryProvider);
@@ -652,30 +729,121 @@ class _FocusTimerScreenState extends ConsumerState<FocusTimerScreen> {
         initialTaskId: meta.taskId,
       ),
     );
-    if (submission == null) return;
+    if (submission == null || !mounted) return;
 
-    await ref.read(pomodoroRepositoryProvider).addManualSession(
-          durationMinutes: submission.minutes,
-          startedAtLocal: submission.startedAtLocal,
-          projectId: submission.projectId,
-          taskId: submission.taskId,
+    try {
+      await ref.read(pomodoroRepositoryProvider).addManualSession(
+            durationMinutes: submission.minutes,
+            startedAtLocal: submission.startedAtLocal,
+            projectId: submission.projectId,
+            taskId: submission.taskId,
+          );
+      ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(content: Text(l10n.timerManualSaved(submission.minutes))),
         );
-    ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(content: Text(l10n.timerManualSaved(submission.minutes))),
-      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _openTimerSettingsHubSheet(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final meta = ref.read(timerControllerProvider);
+    final noiseState = ref.read(whiteNoiseControllerProvider);
+    final controller = ref.read(timerControllerProvider.notifier);
+
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.wallpaper_rounded),
+              title: Text(l10n.timerBackgroundTitle),
+              onTap: () => Navigator.of(sheetCtx).pop('background'),
+            ),
+            ListTile(
+              leading: Icon(
+                noiseState.isPlaying
+                    ? Icons.graphic_eq_rounded
+                    : Icons.music_note_rounded,
+              ),
+              title: Text(l10n.timerWhiteNoiseTitle),
+              onTap: () => Navigator.of(sheetCtx).pop('noise'),
+            ),
+            if (!meta.hasActiveSession && meta.mode == TimerMode.countdown)
+              ListTile(
+                leading: const Icon(Icons.timer_outlined),
+                title: Text(l10n.timerCustomDurationLabel(meta.plannedMinutes)),
+                onTap: () => Navigator.of(sheetCtx).pop('duration'),
+              ),
+            ListTile(
+              leading: const Icon(Icons.edit_calendar_outlined),
+              title: Text(l10n.timerManualSessionButton),
+              onTap: () => Navigator.of(sheetCtx).pop('manual'),
+            ),
+            if (!meta.hasActiveSession && meta.taskId != null)
+              ListTile(
+                leading: const Icon(Icons.clear_rounded),
+                title: Text(l10n.todayNoProject),
+                onTap: () => Navigator.of(sheetCtx).pop('clear_task'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted || action == null) return;
+    switch (action) {
+      case 'background':
+        await _openBackgroundPickerSheet(context);
+      case 'noise':
+        await _openWhiteNoiseSheet(context);
+      case 'duration':
+        await _openCustomDurationSheet(context);
+      case 'manual':
+        await _openManualSessionDialog(context);
+      case 'clear_task':
+        controller.selectTaskForIdle();
+    }
+  }
+
+  Future<void> _openWhiteNoiseSheet(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (_) => const _WhiteNoiseSheet(),
+    );
+  }
+
+  Future<void> _openBackgroundPickerSheet(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => const _BackgroundPickerSheet(),
+    );
   }
 }
 
 /// Isolated ticking ring + clock so 1-second timer ticks only repaint this
 /// widget rather than rebuilding the whole [FocusTimerScreen].
 class _TickingTimerRing extends ConsumerWidget {
-  const _TickingTimerRing({required this.ringSize});
+  const _TickingTimerRing({
+    required this.ringSize,
+    required this.hasAtmosphericBackground,
+  });
 
   final double ringSize;
+  final bool hasAtmosphericBackground;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -686,11 +854,37 @@ class _TickingTimerRing extends ConsumerWidget {
       timerControllerProvider.select((s) => (
             progress: s.progress,
             displaySeconds: s.displaySeconds,
+            plannedMinutes: s.plannedMinutes,
             mode: s.mode,
             status: s.status,
+            phase: s.phase,
           )),
     );
     final clockText = PomodoroMath.formatDurationClock(tick.displaySeconds);
+    final isBreak = tick.phase != TimerSessionPhase.focus;
+    final activeColor = tick.status == TimerStatus.finished
+        ? tokens.successColor
+        : (isBreak ? theme.colorScheme.secondary : theme.colorScheme.primary);
+    final clockColor =
+        hasAtmosphericBackground ? Colors.white : theme.colorScheme.onSurface;
+    final labelColor = hasAtmosphericBackground
+        ? Colors.white70
+        : theme.colorScheme.onSurfaceVariant;
+    final trackColor = hasAtmosphericBackground
+        ? Colors.white.withValues(alpha: 0.28)
+        : tokens.ringTrackColor;
+
+    final phaseLabel = switch (tick.phase) {
+      TimerSessionPhase.focus => tick.mode == TimerMode.countdown
+          ? l10n.timerModeCountdown
+          : l10n.timerModeStopwatch,
+      TimerSessionPhase.shortBreak => l10n.timerPhaseShortBreak,
+      TimerSessionPhase.longBreak => l10n.timerPhaseLongBreak,
+    };
+
+    final showWheel = tick.status == TimerStatus.idle &&
+        tick.mode == TimerMode.countdown &&
+        tick.phase == TimerSessionPhase.focus;
 
     return SizedBox(
       width: ringSize,
@@ -698,42 +892,241 @@ class _TickingTimerRing extends ConsumerWidget {
       child: CustomPaint(
         painter: _TickedTimerRingPainter(
           progress: tick.progress,
-          trackColor: tokens.ringTrackColor,
-          activeColor: tick.status == TimerStatus.finished
-              ? tokens.successColor
-              : theme.colorScheme.primary,
+          trackColor: trackColor,
+          activeColor: hasAtmosphericBackground &&
+                  tick.status != TimerStatus.finished &&
+                  !isBreak
+              ? Colors.white
+              : activeColor,
         ),
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      clockText,
-                      style: theme.textTheme.displayMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurface,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+            padding: const EdgeInsets.all(20),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    child: showWheel
+                        ? _IdleMinuteWheel(
+                            key: const ValueKey('timer-idle-wheel'),
+                            plannedMinutes: tick.plannedMinutes,
+                            color: clockColor,
+                            maxHeight: (ringSize * 0.36).clamp(58.0, 96.0),
+                          )
+                        : Directionality(
+                            key: const ValueKey('timer-fixed-clock'),
+                            textDirection: TextDirection.ltr,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                clockText,
+                                style: theme.textTheme.displayMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: clockColor,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    phaseLabel,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: labelColor,
                     ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  tick.mode == TimerMode.countdown
-                      ? l10n.timerModeCountdown
-                      : l10n.timerModeStopwatch,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _IdleMinuteWheel extends ConsumerStatefulWidget {
+  const _IdleMinuteWheel({
+    super.key,
+    required this.plannedMinutes,
+    required this.color,
+    required this.maxHeight,
+  });
+
+  final int plannedMinutes;
+  final Color color;
+  final double maxHeight;
+
+  @override
+  ConsumerState<_IdleMinuteWheel> createState() => _IdleMinuteWheelState();
+}
+
+class _IdleMinuteWheelState extends ConsumerState<_IdleMinuteWheel> {
+  static const int _minMinutes = 1;
+  static const int _maxMinutes = 180;
+  late FixedExtentScrollController _wheelController;
+  bool _programmaticJump = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final initialIdx =
+        (widget.plannedMinutes - _minMinutes).clamp(0, _maxMinutes - 1);
+    _wheelController = FixedExtentScrollController(initialItem: initialIdx);
+  }
+
+  @override
+  void didUpdateWidget(covariant _IdleMinuteWheel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.plannedMinutes != widget.plannedMinutes &&
+        _wheelController.hasClients) {
+      final targetIdx =
+          (widget.plannedMinutes - _minMinutes).clamp(0, _maxMinutes - 1);
+      if (_wheelController.selectedItem != targetIdx) {
+        _programmaticJump = true;
+        _wheelController.jumpToItem(targetIdx);
+        _programmaticJump = false;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _wheelController.dispose();
+    super.dispose();
+  }
+
+  void _stepMinutes(int delta) {
+    final next = (widget.plannedMinutes + delta).clamp(_minMinutes, _maxMinutes);
+    if (next == widget.plannedMinutes) return;
+    HapticFeedback.selectionClick();
+    ref.read(timerControllerProvider.notifier).setPlannedMinutes(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final baseStyle = theme.textTheme.displayMedium?.copyWith(
+      fontWeight: FontWeight.w700,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+            _stepMinutes(1),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+            _stepMinutes(-1),
+      },
+      child: Focus(
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: SizedBox(
+            height: widget.maxHeight,
+            width: 190,
+            child: ClipRect(
+              child: ShaderMask(
+                shaderCallback: (bounds) => const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Colors.white,
+                    Colors.white,
+                    Colors.transparent,
+                  ],
+                  stops: [0.0, 0.24, 0.76, 1.0],
+                ).createShader(bounds),
+                blendMode: BlendMode.dstIn,
+                child: ListWheelScrollView.useDelegate(
+                  key: const ValueKey('timer-minute-wheel'),
+                  controller: _wheelController,
+                  itemExtent: 46,
+                diameterRatio: 1.45,
+                perspective: 0.003,
+                physics: const FixedExtentScrollPhysics(),
+                onSelectedItemChanged: (idx) {
+                  if (_programmaticJump) return;
+                  final mins = idx + _minMinutes;
+                  HapticFeedback.selectionClick();
+                  ref
+                      .read(timerControllerProvider.notifier)
+                      .setPlannedMinutes(mins);
+                },
+                childDelegate: ListWheelChildBuilderDelegate(
+                  childCount: _maxMinutes - _minMinutes + 1,
+                  builder: (_, idx) {
+                    final mins = idx + _minMinutes;
+                    final selected = mins == widget.plannedMinutes;
+                    final label = '${mins.toString().padLeft(2, '0')}:00';
+                    return Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          style: baseStyle?.copyWith(
+                            color: selected
+                                ? widget.color
+                                : widget.color.withValues(alpha: 0.38),
+                            fontSize: selected
+                                ? baseStyle.fontSize
+                                : (baseStyle.fontSize ?? 44) * 0.74,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GlassPresetPill extends StatelessWidget {
+  const _GlassPresetPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: selected ? 0.28 : 0.12),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: selected ? 0.85 : 0.30),
+            ),
+          ),
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: Colors.white,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
           ),
         ),
       ),
@@ -746,19 +1139,20 @@ class _BottomToolButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.foregroundOverride,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
+  final Color? foregroundOverride;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final enabled = onTap != null;
-    final fg = enabled
-        ? theme.colorScheme.onSurface
-        : theme.colorScheme.onSurface.withValues(alpha: 0.38);
+    final baseFg = foregroundOverride ?? theme.colorScheme.onSurface;
+    final fg = enabled ? baseFg : baseFg.withValues(alpha: 0.38);
 
     return InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -883,12 +1277,7 @@ class _TimerTaskPickerSheetState extends ConsumerState<_TimerTaskPickerSheet> {
     final unitMin = settings?.pomodoroFocusMin ?? 25;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        tokens.pagePadding,
-        tokens.pagePadding,
-        tokens.pagePadding,
-        MediaQuery.viewInsetsOf(context).bottom + tokens.pagePadding,
-      ),
+      padding: EdgeInsets.all(tokens.pagePadding),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.72,
@@ -922,7 +1311,7 @@ class _TimerTaskPickerSheetState extends ConsumerState<_TimerTaskPickerSheet> {
                   tooltip: l10n.todayAddTaskButton,
                   onPressed: () async {
                     final title = await _quickAddPrompt(context);
-                    if (title == null || title.isEmpty) return;
+                    if (title == null || title.isEmpty || !mounted) return;
                     try {
                       if (_filter == 'today') {
                         await ref
@@ -933,9 +1322,11 @@ class _TimerTaskPickerSheetState extends ConsumerState<_TimerTaskPickerSheet> {
                             .read(inboxRepositoryProvider)
                             .addInboxItem(title: title);
                       }
-                      ref
-                          .read(syncControllerProvider.notifier)
-                          .scheduleInactivitySync();
+                      if (mounted) {
+                        ref
+                            .read(syncControllerProvider.notifier)
+                            .scheduleInactivitySync();
+                      }
                     } on FrozenDayException {
                       if (!context.mounted) return;
                       ScaffoldMessenger.of(context)
@@ -979,6 +1370,7 @@ class _TimerTaskPickerSheetState extends ConsumerState<_TimerTaskPickerSheet> {
               onPressed: () => Navigator.of(context).pop(),
               child: Text(l10n.timerCloseButton),
             ),
+            const _TimerKeyboardSpacer(),
           ],
         ),
       ),
@@ -990,11 +1382,25 @@ class _TimerTaskPickerSheetState extends ConsumerState<_TimerTaskPickerSheet> {
     int unitMin,
     AppLocalizations l10n,
   ) {
-    final incomplete = [
-      for (final item in items)
-        if (!item.effectiveCompleted) item,
-    ];
-    if (incomplete.isEmpty) {
+    final rows = <({TaskItem task, bool isSubtask, int est})>[];
+    for (final item in items) {
+      if (item.effectiveCompleted) continue;
+      rows.add((
+        task: item.task,
+        isSubtask: false,
+        est: item.effectiveEstimatedMinutes,
+      ));
+      for (final sub in item.subtasks) {
+        if (!sub.isCompleted) {
+          rows.add((
+            task: sub,
+            isSubtask: true,
+            est: sub.estimatedMinutes,
+          ));
+        }
+      }
+    }
+    if (rows.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(24),
         child: Text(l10n.todayEmptyTasksTitle, textAlign: TextAlign.center),
@@ -1003,17 +1409,21 @@ class _TimerTaskPickerSheetState extends ConsumerState<_TimerTaskPickerSheet> {
 
     return ListView.separated(
       shrinkWrap: true,
-      itemCount: incomplete.length,
+      itemCount: rows.length,
       separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (ctx, i) {
-        final item = incomplete[i];
-        final t = item.task;
-        final est = item.effectiveEstimatedMinutes;
+        final row = rows[i];
+        final t = row.task;
+        final est = row.est;
         final poms = PomodoroMath.derivedPomodoroCount(
           minutes: est,
           unitMinutes: t.customPomodoroMin ?? unitMin,
         );
         return ListTile(
+          dense: row.isSubtask,
+          contentPadding: row.isSubtask
+              ? const EdgeInsetsDirectional.only(start: 32, end: 16)
+              : null,
           title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: est > 0 ? Text('${est}m · $poms×') : null,
           trailing: IconButton(
@@ -1035,7 +1445,7 @@ class _TimerTaskPickerSheetState extends ConsumerState<_TimerTaskPickerSheet> {
   }
 
   Widget _buildInboxList(
-    List<InboxItem> items,
+    List<TaskItem> items,
     String todayDate,
     AppLocalizations l10n,
   ) {
@@ -1068,6 +1478,7 @@ class _TimerTaskPickerSheetState extends ConsumerState<_TimerTaskPickerSheet> {
                       inboxItemId: item.id,
                       targetDate: todayDate,
                     );
+                if (!mounted) return;
                 ref
                     .read(syncControllerProvider.notifier)
                     .scheduleInactivitySync();
@@ -1086,6 +1497,9 @@ class _TimerTaskPickerSheetState extends ConsumerState<_TimerTaskPickerSheet> {
                   ..showSnackBar(
                     SnackBar(content: Text(l10n.todayFrozenErrorSnackbar)),
                   );
+              } on StateError {
+                if (!ctx.mounted) return;
+                Navigator.of(ctx).pop();
               }
             },
           ),
@@ -1094,33 +1508,166 @@ class _TimerTaskPickerSheetState extends ConsumerState<_TimerTaskPickerSheet> {
     );
   }
 
-  Future<String?> _quickAddPrompt(BuildContext context) async {
-    final l10n = AppLocalizations.of(context);
-    final ctrl = TextEditingController();
-    final res = await showDialog<String>(
+  Future<String?> _quickAddPrompt(BuildContext context) {
+    return showDialog<String>(
       context: context,
-      builder: (dCtx) => AlertDialog(
-        title: Text(l10n.todayAddTaskDialogTitle),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: InputDecoration(hintText: l10n.todayTaskTitleHint),
-          onSubmitted: (v) => Navigator.of(dCtx).pop(v.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dCtx).pop(),
-            child: Text(l10n.cancelAction),
+      builder: (_) => const _TimerQuickAddDialog(),
+    );
+  }
+}
+
+class _CustomDurationSheet extends StatefulWidget {
+  const _CustomDurationSheet({required this.initialMinutes});
+
+  final int initialMinutes;
+
+  @override
+  State<_CustomDurationSheet> createState() => _CustomDurationSheetState();
+}
+
+class _CustomDurationSheetState extends State<_CustomDurationSheet> {
+  late int _minutes;
+  late final TextEditingController _numCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _minutes = widget.initialMinutes.clamp(1, 180);
+    _numCtrl = TextEditingController(text: '$_minutes');
+  }
+
+  @override
+  void dispose() {
+    _numCtrl.dispose();
+    super.dispose();
+  }
+
+  void _updateMinutes(int next) {
+    final clamped = next.clamp(1, 180);
+    setState(() {
+      _minutes = clamped;
+      _numCtrl.text = '$clamped';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final tokens = theme.extension<AppDesignTokens>()!;
+
+    return Padding(
+      padding: EdgeInsets.all(tokens.pagePadding),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.timerCustomDurationLabel(_minutes),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              OutlinedButton(
+                onPressed: () => _updateMinutes(_minutes - 5),
+                child: const Text('-5'),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  controller: _numCtrl,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  decoration: InputDecoration(
+                    labelText: l10n.timerMinutesInputLabel,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(tokens.chipRadius),
+                    ),
+                  ),
+                  onChanged: (v) {
+                    final parsed = int.tryParse(v.trim());
+                    if (parsed != null && parsed >= 1 && parsed <= 180) {
+                      setState(() => _minutes = parsed);
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: () => _updateMinutes(_minutes + 5),
+                child: const Text('+5'),
+              ),
+            ],
+          ),
+          Slider(
+            value: _minutes.toDouble(),
+            min: 1,
+            max: 180,
+            divisions: 179,
+            label: '$_minutes',
+            onChanged: (v) => _updateMinutes(v.round()),
+          ),
+          const SizedBox(height: 12),
           FilledButton(
-            onPressed: () => Navigator.of(dCtx).pop(ctrl.text.trim()),
-            child: Text(l10n.addAction),
+            onPressed: () {
+              final typed = int.tryParse(_numCtrl.text.trim());
+              final finalMin = (typed ?? _minutes).clamp(1, 180);
+              Navigator.of(context).pop(finalMin);
+            },
+            child: Text(l10n.saveAction),
           ),
+          const KeyboardInsetSpacer(),
         ],
       ),
     );
-    ctrl.dispose();
-    return res;
+  }
+}
+
+class _TimerQuickAddDialog extends StatefulWidget {
+  const _TimerQuickAddDialog();
+
+  @override
+  State<_TimerQuickAddDialog> createState() => _TimerQuickAddDialogState();
+}
+
+class _TimerQuickAddDialogState extends State<_TimerQuickAddDialog> {
+  final _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.todayAddTaskDialogTitle),
+      content: DelayedFocusField(
+        delay: const Duration(milliseconds: 220),
+        builder: (ctx, focusNode) => TextField(
+          controller: _ctrl,
+          focusNode: focusNode,
+          autofocus: false,
+          decoration: InputDecoration(hintText: l10n.todayTaskTitleHint),
+          onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancelAction),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_ctrl.text.trim()),
+          child: Text(l10n.addAction),
+        ),
+      ],
+    );
   }
 }
 
@@ -1403,5 +1950,249 @@ class _ManualSessionDialogState extends State<_ManualSessionDialog> {
         ),
       ],
     );
+  }
+}
+
+
+class _WhiteNoiseSheet extends ConsumerWidget {
+  const _WhiteNoiseSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final tokens = theme.extension<AppDesignTokens>()!;
+    final noise = ref.watch(whiteNoiseControllerProvider);
+    final notifier = ref.read(whiteNoiseControllerProvider.notifier);
+
+    String labelFor(WhiteNoiseTrack track) => switch (track) {
+          WhiteNoiseTrack.off => l10n.timerNoiseOff,
+          WhiteNoiseTrack.rain => l10n.timerNoiseRain,
+          WhiteNoiseTrack.wind => l10n.timerNoiseWind,
+          WhiteNoiseTrack.brown => l10n.timerNoiseBrown,
+          WhiteNoiseTrack.cafe => l10n.timerNoiseCafe,
+        };
+
+    return Padding(
+      padding: EdgeInsets.all(tokens.pagePadding),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.music_note_rounded, color: theme.colorScheme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.timerWhiteNoiseTitle,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (noise.track != WhiteNoiseTrack.off)
+                IconButton(
+                  tooltip: noise.isPlaying ? l10n.timerPause : l10n.timerResume,
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  icon: Icon(
+                    noise.isPlaying
+                        ? Icons.pause_circle_outline_rounded
+                        : Icons.play_circle_outline_rounded,
+                  ),
+                  onPressed: () => notifier.togglePlayback(),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final track in WhiteNoiseTrack.values)
+                ChoiceChip(
+                  selected: noise.track == track,
+                  label: Text(labelFor(track)),
+                  onSelected: (_) => notifier.selectTrack(track),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Text(
+                l10n.timerNoiseVolumeLabel,
+                style: theme.textTheme.labelLarge,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Slider(
+                  value: noise.volume,
+                  onChanged: noise.track == WhiteNoiseTrack.off
+                      ? null
+                      : (v) => notifier.setVolume(v),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+}
+
+class _BackgroundPickerSheet extends ConsumerWidget {
+  const _BackgroundPickerSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final tokens = theme.extension<AppDesignTokens>()!;
+    final bgState = ref.watch(timerBackgroundControllerProvider);
+    final notifier = ref.read(timerBackgroundControllerProvider.notifier);
+
+    String titleFor(String id) => switch (id) {
+          'none' => l10n.timerBgNone,
+          'serene_dawn' => l10n.timerBgSereneDawn,
+          'emerald_mist' => l10n.timerBgEmeraldMist,
+          'night_sky' => l10n.timerBgNightSky,
+          'warm_sand' => l10n.timerBgWarmSand,
+          'ink_minimal' => l10n.timerBgInkMinimal,
+          _ => id,
+        };
+
+    return Padding(
+      padding: EdgeInsets.all(tokens.pagePadding),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.wallpaper_rounded, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.timerBackgroundTitle,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        l10n.timerBgLocalOnlyHint,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final preset in kBuiltInTimerBackgrounds)
+                  InkWell(
+                    onTap: () => notifier.selectPreset(preset.id),
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      width: 104,
+                      height: 84,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: bgState.selectedId == preset.id
+                              ? theme.colorScheme.primary
+                              : tokens.borderColor,
+                          width: bgState.selectedId == preset.id ? 2.5 : 1,
+                        ),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: preset.kind == TimerBackgroundKind.none
+                              ? [
+                                  theme.colorScheme.surfaceContainerHighest,
+                                  theme.colorScheme.surface,
+                                ]
+                              : preset.previewColors,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (preset.assetPath != null)
+                            Image.asset(
+                              preset.assetPath!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) =>
+                                  const SizedBox.shrink(),
+                            ),
+                          Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 4,
+                              ),
+                              color: preset.kind == TimerBackgroundKind.none
+                                  ? theme.colorScheme.surface
+                                      .withValues(alpha: 0.85)
+                                  : Colors.black.withValues(alpha: 0.55),
+                              child: Text(
+                                titleFor(preset.id),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: preset.kind == TimerBackgroundKind.none
+                                      ? theme.colorScheme.onSurface
+                                      : Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final picked = await notifier.pickCustomPhoto();
+                if (picked && context.mounted) {
+                  Navigator.of(context).pop();
+                }
+              },
+              icon: const Icon(Icons.photo_library_outlined),
+              label: Text(l10n.timerBgPickPhoto),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TimerKeyboardSpacer extends StatelessWidget {
+  const _TimerKeyboardSpacer();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(height: MediaQuery.viewInsetsOf(context).bottom);
   }
 }

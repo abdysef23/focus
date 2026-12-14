@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/logical_date.dart';
 import '../../core/utils/pomodoro_math.dart';
+import '../../core/utils/waste_reason_helper.dart';
 import '../local/database.dart';
 import '../local/database_provider.dart';
 import 'auth_repository.dart';
@@ -74,6 +75,50 @@ class PeakHourSummary {
   final int totalMinutes;
 }
 
+class GanttBlock {
+  const GanttBlock({
+    required this.isWaste,
+    required this.startMinuteOfDay,
+    required this.endMinuteOfDay,
+  });
+
+  final bool isWaste;
+  final int startMinuteOfDay;
+  final int endMinuteOfDay;
+}
+
+class GanttDaySummary {
+  const GanttDaySummary({
+    required this.date,
+    required this.focusBlocks,
+    required this.wasteBlocks,
+    required this.unionMinutes,
+  });
+
+  final String date;
+  final List<GanttBlock> focusBlocks;
+  final List<GanttBlock> wasteBlocks;
+  final int unionMinutes;
+}
+
+class ProjectEstimationAccuracy {
+  const ProjectEstimationAccuracy({
+    required this.projectId,
+    required this.projectName,
+    required this.colorHex,
+    required this.estimatedMinutes,
+    required this.actualFocusMinutes,
+    required this.accuracyPercent,
+  });
+
+  final String? projectId;
+  final String? projectName;
+  final String colorHex;
+  final int estimatedMinutes;
+  final int actualFocusMinutes;
+  final int accuracyPercent;
+}
+
 class PeriodAnalyticsData {
   const PeriodAnalyticsData({
     required this.startDate,
@@ -91,7 +136,9 @@ class PeriodAnalyticsData {
     required this.dayPoints,
     required this.topWasteReasons,
     required this.peakDistractionHour,
-    required this.yearlyHeatmap,
+    this.yearlyHeatmap = const {},
+    this.ganttDays = const [],
+    this.estimationAccuracy = const [],
   });
 
   final String startDate;
@@ -110,6 +157,8 @@ class PeriodAnalyticsData {
   final List<WasteReasonSummary> topWasteReasons;
   final PeakHourSummary? peakDistractionHour;
   final Map<String, AnalyticsDayPoint> yearlyHeatmap;
+  final List<GanttDaySummary> ganttDays;
+  final List<ProjectEstimationAccuracy> estimationAccuracy;
 
   double get cumulativeRatio =>
       totalTasks == 0 ? 0.0 : completedTasks / totalTasks;
@@ -187,10 +236,13 @@ class AnalyticsRepository {
             ..where((t) =>
                 t.userId.equals(userId) &
                 t.deletedAt.isNull() &
+                t.bucket.equals('scheduled') &
                 t.date.isIn(missingTaskDates)))
           .get();
       for (final t in periodTasks) {
-        tasksByDate.putIfAbsent(t.date, () => []).add(t);
+        if (t.date != null) {
+          tasksByDate.putIfAbsent(t.date!, () => []).add(t);
+        }
       }
     }
 
@@ -352,8 +404,9 @@ class AnalyticsRepository {
 
     for (final entry in wasteEntries) {
       totalWastedMinutes += entry.minutes;
-      final prev = reasonTotals[entry.reason];
-      reasonTotals[entry.reason] = (
+      final normalizedKey = WasteReasonHelper.normalizeKey(entry.reason);
+      final prev = reasonTotals[normalizedKey];
+      reasonTotals[normalizedKey] = (
         minutes: (prev?.minutes ?? 0) + entry.minutes,
         count: (prev?.count ?? 0) + 1,
       );
@@ -383,7 +436,183 @@ class AnalyticsRepository {
       }
     }
 
-    // 4. Yearly Productivity Heatmap (last 182 days / 26 weeks up to todayDate).
+    // 3b. Unified Gantt Timeline per day (Focus merged + Time Waste union).
+    final wasteByDate = <String, List<TimeWasteEntry>>{};
+    for (final w in wasteEntries) {
+      wasteByDate.putIfAbsent(w.date, () => []).add(w);
+    }
+
+    final ganttDays = <GanttDaySummary>[];
+    for (var i = 0; i < dayCount; i++) {
+      final date = LogicalDate.addDays(startDate, i);
+      final dayFocus = focusByDate[date] ?? const <PomodoroSession>[];
+      final dayWaste = wasteByDate[date] ?? const <TimeWasteEntry>[];
+      if (dayFocus.isEmpty && dayWaste.isEmpty) continue;
+
+      final mergedFocusUtc = PomodoroMath.mergeFocusIntervals(dayFocus);
+      final rawWasteUtc = <({DateTime start, DateTime end})>[
+        for (final w in dayWaste)
+          if (w.minutes > 0)
+            (
+              start: w.occurredAt.toUtc(),
+              end: w.occurredAt.toUtc().add(Duration(minutes: w.minutes)),
+            ),
+      ];
+      final mergedWasteUtc = PomodoroMath.mergeUtcIntervals(rawWasteUtc);
+      final unionSec = PomodoroMath.mergedIntervalsSeconds([
+        ...mergedFocusUtc,
+        ...mergedWasteUtc,
+      ]);
+
+      List<GanttBlock> expandSpanBlocks(
+        ({DateTime start, DateTime end}) span, {
+        required bool isWaste,
+      }) {
+        final sLocal = span.start.toLocal();
+        final eLocal = span.end.toLocal();
+        final sMin = (sLocal.hour * 60 + sLocal.minute).clamp(0, 1439);
+        final eMin = eLocal.hour * 60 + eLocal.minute;
+        final crossesMidnight = eLocal.year != sLocal.year ||
+            eLocal.month != sLocal.month ||
+            eLocal.day != sLocal.day ||
+            eMin <= sMin;
+        if (crossesMidnight) {
+          return [
+            GanttBlock(
+              isWaste: isWaste,
+              startMinuteOfDay: sMin,
+              endMinuteOfDay: 1440,
+            ),
+            if (eMin > 0)
+              GanttBlock(
+                isWaste: isWaste,
+                startMinuteOfDay: 0,
+                endMinuteOfDay: eMin.clamp(1, 1440),
+              ),
+          ];
+        }
+        return [
+          GanttBlock(
+            isWaste: isWaste,
+            startMinuteOfDay: sMin,
+            endMinuteOfDay: eMin.clamp(1, 1440),
+          ),
+        ];
+      }
+
+      final focusBlocks = [
+        for (final span in mergedFocusUtc)
+          ...expandSpanBlocks(span, isWaste: false),
+      ];
+      final wasteBlocks = [
+        for (final span in mergedWasteUtc)
+          ...expandSpanBlocks(span, isWaste: true),
+      ];
+
+      ganttDays.add(
+        GanttDaySummary(
+          date: date,
+          focusBlocks: focusBlocks,
+          wasteBlocks: wasteBlocks,
+          unionMinutes: (unionSec / 60).round(),
+        ),
+      );
+    }
+
+    // 3c. Estimation Accuracy per Project (SQL SUM/GROUP BY matching ProjectsRepository leaf/parent rule).
+    final estRows = await _db.customSelect(
+      '''
+      SELECT t.project_id AS project_id,
+        SUM(
+          CASE
+            WHEN NOT EXISTS (
+              SELECT 1 FROM tasks c
+              WHERE c.parent_task_id = t.id AND c.deleted_at IS NULL
+            ) THEN t.estimated_minutes
+            WHEN COALESCE((
+              SELECT SUM(c.estimated_minutes)
+              FROM tasks c
+              WHERE c.parent_task_id = t.id AND c.deleted_at IS NULL
+            ), 0) = 0 THEN t.estimated_minutes
+            ELSE 0
+          END
+        ) AS total_est
+      FROM tasks t
+      WHERE t.user_id = ?
+        AND t.deleted_at IS NULL
+        AND t.bucket = 'scheduled'
+        AND t.date >= ?
+        AND t.date <= ?
+      GROUP BY t.project_id
+      HAVING total_est > 0
+      ''',
+      variables: [
+        Variable.withString(userId),
+        Variable.withString(startDate),
+        Variable.withString(endDate),
+      ],
+    ).get();
+    final estimatedByProject = <String?, int>{
+      for (final r in estRows)
+        r.readNullable<String>('project_id'): r.read<int>('total_est'),
+    };
+
+    final estKeys = <String?>{
+      ...estimatedByProject.keys,
+      ...projectMinutes.keys,
+    };
+    final estimationAccuracy = <ProjectEstimationAccuracy>[];
+    for (final pid in estKeys) {
+      final est = estimatedByProject[pid] ?? 0;
+      final actual = projectMinutes[pid] ?? 0;
+      if (est <= 0 || actual <= 0) continue;
+      final denom = math.max(est, actual);
+      final accuracy =
+          ((1.0 - ((actual - est).abs() / denom)).clamp(0.0, 1.0) * 100)
+              .round();
+      estimationAccuracy.add(
+        ProjectEstimationAccuracy(
+          projectId: pid,
+          projectName: pid == null ? null : projectById[pid]?.name,
+          colorHex: pid == null
+              ? '#7C8581'
+              : (projectById[pid]?.colorHex ?? '#1F4E43'),
+          estimatedMinutes: est,
+          actualFocusMinutes: actual,
+          accuracyPercent: accuracy,
+        ),
+      );
+    }
+    estimationAccuracy.sort(
+      (a, b) => b.estimatedMinutes.compareTo(a.estimatedMinutes),
+    );
+
+    return PeriodAnalyticsData(
+      startDate: startDate,
+      endDate: endDate,
+      completedTasks: cumulativeDone,
+      totalTasks: cumulativeTotal,
+      avgProductivity: prodCount == 0 ? null : prodSum / prodCount,
+      avgAntiWaste: antiWasteCount == 0 ? null : antiWasteSum / antiWasteCount,
+      totalWastedMinutes: totalWastedMinutes,
+      totalFocusMinutes: totalFocusMinutes,
+      completedPomodoros: completedPomodoros,
+      netFocusRatio: netFocusRatio,
+      projectBreakdown: projectBreakdown,
+      offDaysCount: offDaysCount,
+      dayPoints: dayPoints,
+      topWasteReasons: topWasteReasons,
+      peakDistractionHour: peakHour,
+      ganttDays: ganttDays,
+      estimationAccuracy: estimationAccuracy,
+    );
+  }
+
+  /// Loads the 182-day (26-week) heatmap independently so switching between
+  /// Today/Week/Month never reloads 182 days of stats and logs.
+  Future<Map<String, AnalyticsDayPoint>> loadYearlyHeatmap(
+    String todayDate,
+  ) async {
     final yearStart = LogicalDate.addDays(todayDate, -181);
     final yearStats = await (_db.select(_db.dailyStats)
           ..where((t) =>
@@ -420,25 +649,7 @@ class AnalyticsRepository {
         );
       }
     }
-
-    return PeriodAnalyticsData(
-      startDate: startDate,
-      endDate: endDate,
-      completedTasks: cumulativeDone,
-      totalTasks: cumulativeTotal,
-      avgProductivity: prodCount == 0 ? null : prodSum / prodCount,
-      avgAntiWaste: antiWasteCount == 0 ? null : antiWasteSum / antiWasteCount,
-      totalWastedMinutes: totalWastedMinutes,
-      totalFocusMinutes: totalFocusMinutes,
-      completedPomodoros: completedPomodoros,
-      netFocusRatio: netFocusRatio,
-      projectBreakdown: projectBreakdown,
-      offDaysCount: offDaysCount,
-      dayPoints: dayPoints,
-      topWasteReasons: topWasteReasons,
-      peakDistractionHour: peakHour,
-      yearlyHeatmap: heatmap,
-    );
+    return heatmap;
   }
 
   static (int done, int total) _computeLeafCounts(List<TaskItem> tasks) {
@@ -470,23 +681,35 @@ final analyticsRepositoryProvider = Provider<AnalyticsRepository>((ref) {
   return AnalyticsRepository(db, userId: userId);
 });
 
-final _analyticsDataVersionProvider = StreamProvider<String>((ref) {
+final analyticsDataVersionProvider = StreamProvider<String>((ref) {
   final db = ref.watch(appDatabaseProvider);
   final userId = ref.watch(activeUserIdProvider);
-  return db.customSelect(
-    '''
+  return db
+      .customSelect(
+        '''
     SELECT
-      COALESCE((SELECT MAX(updated_at) FROM daily_stats WHERE user_id = ?), '') || '|' ||
-      COALESCE((SELECT MAX(updated_at) FROM daily_logs WHERE user_id = ?), '') || '|' ||
-      COALESCE((SELECT MAX(updated_at) FROM projects WHERE user_id = ?), '') AS sig
+      COALESCE((SELECT COUNT(*) || ':' || COALESCE(MAX(updated_at), '') FROM daily_stats WHERE user_id = ?), '') || '|' ||
+      COALESCE((SELECT COUNT(*) || ':' || COALESCE(SUM(COALESCE(productivity_score, -1)), 0) || ':' || COALESCE(SUM(COALESCE(anti_waste_score, -1)), 0) || ':' || COALESCE(SUM(CASE WHEN day_type = 'off' THEN 1 ELSE 0 END), 0) || ':' || COALESCE(SUM(CASE WHEN deleted_at IS NULL THEN 1 ELSE 0 END), 0) || ':' || COALESCE(MAX(server_updated_at), '') FROM daily_logs WHERE user_id = ?), '') || '|' ||
+      COALESCE((SELECT COUNT(*) || ':' || COALESCE(MAX(updated_at), '') || ':' || COALESCE(MAX(server_updated_at), '') FROM tasks WHERE user_id = ?), '') || '|' ||
+      COALESCE((SELECT COUNT(*) || ':' || COALESCE(MAX(updated_at), '') || ':' || COALESCE(MAX(server_updated_at), '') FROM pomodoro_sessions WHERE user_id = ?), '') || '|' ||
+      COALESCE((SELECT COUNT(*) || ':' || COALESCE(MAX(updated_at), '') || ':' || COALESCE(MAX(server_updated_at), '') FROM time_waste_entries WHERE user_id = ?), '') || '|' ||
+      COALESCE((SELECT COUNT(*) || ':' || COALESCE(MAX(updated_at), '') || ':' || COALESCE(MAX(server_updated_at), '') FROM projects WHERE user_id = ?), '') AS sig
     ''',
-    variables: [
-      Variable.withString(userId),
-      Variable.withString(userId),
-      Variable.withString(userId),
-    ],
-    readsFrom: {db.dailyStats, db.dailyLogs, db.projects},
-  ).watchSingle().map((r) => r.read<String>('sig'));
+        variables: [
+          for (var i = 0; i < 6; i++) Variable.withString(userId),
+        ],
+        readsFrom: {
+          db.dailyStats,
+          db.dailyLogs,
+          db.tasks,
+          db.pomodoroSessions,
+          db.timeWasteEntries,
+          db.projects,
+        },
+      )
+      .watchSingle()
+      .map((r) => r.read<String>('sig'))
+      .distinct();
 });
 
 typedef PeriodAnalyticsArgs = ({
@@ -496,13 +719,21 @@ typedef PeriodAnalyticsArgs = ({
 });
 
 final periodAnalyticsProvider =
-    FutureProvider.family<PeriodAnalyticsData, PeriodAnalyticsArgs>(
+    FutureProvider.autoDispose.family<PeriodAnalyticsData, PeriodAnalyticsArgs>(
   (ref, args) async {
-    await ref.watch(_analyticsDataVersionProvider.future);
+    await ref.watch(analyticsDataVersionProvider.future);
     return ref.watch(analyticsRepositoryProvider).loadPeriodAnalytics(
           startDate: args.startDate,
           endDate: args.endDate,
           todayDate: args.todayDate,
         );
+  },
+);
+
+final yearlyHeatmapProvider =
+    FutureProvider.family<Map<String, AnalyticsDayPoint>, String>(
+  (ref, todayDate) async {
+    await ref.watch(analyticsDataVersionProvider.future);
+    return ref.watch(analyticsRepositoryProvider).loadYearlyHeatmap(todayDate);
   },
 );

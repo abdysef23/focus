@@ -5,6 +5,7 @@ import '../../core/theme/design_directions.dart';
 import '../../data/repositories/today_repository.dart';
 import '../../data/sync/sync_service.dart';
 import '../../l10n/app_localizations.dart';
+import '../shared/keyboard_spacer.dart';
 import '../today/today_providers.dart';
 
 class RecurringTasksScreen extends ConsumerWidget {
@@ -271,11 +272,15 @@ class _CreateRecurringDialogState extends State<_CreateRecurringDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              controller: _titleController,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: l10n.recurringTitleHint,
+            DelayedFocusField(
+              delay: const Duration(milliseconds: 220),
+              builder: (_, focusNode) => TextField(
+                controller: _titleController,
+                focusNode: focusNode,
+                autofocus: false,
+                decoration: InputDecoration(
+                  hintText: l10n.recurringTitleHint,
+                ),
               ),
             ),
             const SizedBox(height: 14),

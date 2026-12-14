@@ -18,6 +18,7 @@ import '../../data/sync/sync_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../auth/auth_dialog.dart';
 import '../recurring/recurring_tasks_screen.dart';
+import '../timer/timer_controller.dart';
 import '../today/today_providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -30,15 +31,20 @@ class SettingsScreen extends ConsumerWidget {
 
   Future<String> _readDbSizeFormatted() async {
     try {
-      final docs = await getApplicationDocumentsDirectory();
-      final f = File(p.join(docs.path, 'muhasabat_al_nafs.sqlite'));
-      if (await f.exists()) {
-        final bytes = await f.length();
-        if (bytes < 1024) return '$bytes B';
-        if (bytes < 1024 * 1024) {
-          return '${(bytes / 1024).toStringAsFixed(1)} KB';
+      final dirs = [
+        await getApplicationDocumentsDirectory(),
+        await getApplicationSupportDirectory(),
+      ];
+      for (final dir in dirs) {
+        final f = File(p.join(dir.path, 'muhasabat_al_nafs.sqlite'));
+        if (await f.exists()) {
+          final bytes = await f.length();
+          if (bytes < 1024) return '$bytes B';
+          if (bytes < 1024 * 1024) {
+            return '${(bytes / 1024).toStringAsFixed(1)} KB';
+          }
+          return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
         }
-        return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
       }
     } catch (_) {
       // Ignore in test environments.
@@ -89,10 +95,12 @@ class SettingsScreen extends ConsumerWidget {
                           color: theme.colorScheme.primary,
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          l10n.settingsLanguageSection,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: Text(
+                            l10n.settingsLanguageSection,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -149,10 +157,12 @@ class SettingsScreen extends ConsumerWidget {
                           color: theme.colorScheme.primary,
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          l10n.settingsAppearanceSection,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: Text(
+                            l10n.settingsAppearanceSection,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -227,10 +237,12 @@ class SettingsScreen extends ConsumerWidget {
                           color: theme.colorScheme.primary,
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          l10n.settingsDayDefaultsSection,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: Text(
+                            l10n.settingsDayDefaultsSection,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -352,10 +364,12 @@ class SettingsScreen extends ConsumerWidget {
                           color: theme.colorScheme.primary,
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          l10n.settingsPomodoroSectionTitle,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: Text(
+                            l10n.settingsPomodoroSectionTitle,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -393,6 +407,24 @@ class SettingsScreen extends ConsumerWidget {
                           userSettings.longBreakMin,
                         }.toList()
                           ..sort();
+                        final intervalChoices = {
+                          2,
+                          3,
+                          4,
+                          5,
+                          6,
+                          userSettings.longBreakInterval,
+                        }.toList()
+                          ..sort();
+                        final alertChoices = {
+                          0,
+                          1,
+                          2,
+                          3,
+                          5,
+                          userSettings.endingSoonAlertMin,
+                        }.toList()
+                          ..sort();
 
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -421,6 +453,9 @@ class SettingsScreen extends ConsumerWidget {
                                     await ref
                                         .read(todayRepositoryProvider)
                                         .updateSettings(pomodoroFocusMin: val);
+                                    await ref
+                                        .read(timerControllerProvider.notifier)
+                                        .refreshDefaultsFromSettings();
                                     ref
                                         .read(syncControllerProvider.notifier)
                                         .scheduleInactivitySync();
@@ -492,6 +527,75 @@ class SettingsScreen extends ConsumerWidget {
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    l10n.settingsLongBreakInterval,
+                                    style: theme.textTheme.bodyLarge,
+                                  ),
+                                ),
+                                DropdownButton<int>(
+                                  value: userSettings.longBreakInterval,
+                                  items: [
+                                    for (final c in intervalChoices)
+                                      DropdownMenuItem<int>(
+                                        value: c,
+                                        child: Text('$c'),
+                                      ),
+                                  ],
+                                  onChanged: (val) async {
+                                    if (val == null) return;
+                                    await ref
+                                        .read(todayRepositoryProvider)
+                                        .updateSettings(longBreakInterval: val);
+                                    ref
+                                        .read(syncControllerProvider.notifier)
+                                        .scheduleInactivitySync();
+                                  },
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    l10n.settingsEndingSoonAlert,
+                                    style: theme.textTheme.bodyLarge,
+                                  ),
+                                ),
+                                DropdownButton<int>(
+                                  value: userSettings.endingSoonAlertMin,
+                                  items: [
+                                    for (final m in alertChoices)
+                                      DropdownMenuItem<int>(
+                                        value: m,
+                                        child: Text(
+                                          m == 0
+                                              ? l10n.timerNoiseOff
+                                              : l10n.analyticsMinutesUnit(m),
+                                        ),
+                                      ),
+                                  ],
+                                  onChanged: (val) async {
+                                    if (val == null) return;
+                                    await ref
+                                        .read(todayRepositoryProvider)
+                                        .updateSettings(
+                                          endingSoonAlertMin: val,
+                                        );
+                                    await ref
+                                        .read(timerControllerProvider.notifier)
+                                        .refreshDefaultsFromSettings();
+                                    ref
+                                        .read(syncControllerProvider.notifier)
+                                        .scheduleInactivitySync();
+                                  },
+                                ),
+                              ],
+                            ),
                             const Divider(height: 20),
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
@@ -542,6 +646,160 @@ class SettingsScreen extends ConsumerWidget {
             ),
             SizedBox(height: tokens.itemSpacing),
 
+            // 5D-3: Daily Focus Capacity Budget
+            Card(
+              child: Padding(
+                padding: EdgeInsets.all(tokens.cardPadding),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.battery_charging_full_rounded,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            l10n.settingsCapacitySectionTitle,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: tokens.itemSpacing),
+                    settingsAsync.when(
+                      loading: () => const LinearProgressIndicator(),
+                      error: (e, _) => Text(e.toString()),
+                      data: (userSettings) {
+                        const budgetChoices = [120, 180, 240, 300, 360, 420, 480, 600];
+                        const hourChoices = [2, 4, 6, 8, 10, 12, 14, 16];
+                        const defaultEstChoices = [0, 15, 25, 30, 45, 60, 90];
+                        return Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    l10n.settingsDailyFocusBudgetLabel,
+                                    style: theme.textTheme.bodyLarge,
+                                  ),
+                                ),
+                                DropdownButton<int>(
+                                  value: budgetChoices.contains(
+                                          userSettings.dailyFocusBudgetMin)
+                                      ? userSettings.dailyFocusBudgetMin
+                                      : 360,
+                                  items: [
+                                    for (final m in budgetChoices)
+                                      DropdownMenuItem<int>(
+                                        value: m,
+                                        child: Text(
+                                          l10n.analyticsMinutesUnit(m),
+                                        ),
+                                      ),
+                                  ],
+                                  onChanged: (val) async {
+                                    if (val == null) return;
+                                    await ref
+                                        .read(todayRepositoryProvider)
+                                        .updateSettings(
+                                          dailyFocusBudgetMin: val,
+                                        );
+                                    ref
+                                        .read(syncControllerProvider.notifier)
+                                        .scheduleInactivitySync();
+                                  },
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    l10n.settingsEffectiveHoursLabel,
+                                    style: theme.textTheme.bodyLarge,
+                                  ),
+                                ),
+                                DropdownButton<int>(
+                                  value: hourChoices.contains(
+                                          userSettings.effectiveDayHours)
+                                      ? userSettings.effectiveDayHours
+                                      : 8,
+                                  items: [
+                                    for (final h in hourChoices)
+                                      DropdownMenuItem<int>(
+                                        value: h,
+                                        child: Text('${h}h'),
+                                      ),
+                                  ],
+                                  onChanged: (val) async {
+                                    if (val == null) return;
+                                    await ref
+                                        .read(todayRepositoryProvider)
+                                        .updateSettings(
+                                          effectiveDayHours: val,
+                                        );
+                                    ref
+                                        .read(syncControllerProvider.notifier)
+                                        .scheduleInactivitySync();
+                                  },
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    l10n.settingsDefaultTaskEstimateLabel,
+                                    style: theme.textTheme.bodyLarge,
+                                  ),
+                                ),
+                                DropdownButton<int>(
+                                  value: defaultEstChoices.contains(
+                                          userSettings.defaultTaskEstimateMin)
+                                      ? userSettings.defaultTaskEstimateMin
+                                      : 25,
+                                  items: [
+                                    for (final m in defaultEstChoices)
+                                      DropdownMenuItem<int>(
+                                        value: m,
+                                        child: Text(
+                                          m == 0
+                                              ? '—'
+                                              : l10n.analyticsMinutesUnit(m),
+                                        ),
+                                      ),
+                                  ],
+                                  onChanged: (val) async {
+                                    if (val == null) return;
+                                    await ref
+                                        .read(todayRepositoryProvider)
+                                        .updateSettings(
+                                          defaultTaskEstimateMin: val,
+                                        );
+                                    ref
+                                        .read(syncControllerProvider.notifier)
+                                        .scheduleInactivitySync();
+                                  },
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SizedBox(height: tokens.itemSpacing),
+
             // Account & Cloud Sync
             Card(
               child: Padding(
@@ -556,10 +814,12 @@ class SettingsScreen extends ConsumerWidget {
                           color: theme.colorScheme.primary,
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          l10n.syncSectionTitle,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: Text(
+                            l10n.syncSectionTitle,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -624,13 +884,14 @@ class SettingsScreen extends ConsumerWidget {
                             onPressed: syncState.phase == SyncPhase.syncing
                                 ? null
                                 : () async {
-                                    await ref
+                                    final didSync = await ref
                                         .read(syncControllerProvider.notifier)
                                         .syncNow();
                                     if (!context.mounted) return;
                                     final after =
                                         ref.read(syncControllerProvider);
-                                    if (after.phase == SyncPhase.idle) {
+                                    if (didSync &&
+                                        after.phase == SyncPhase.idle) {
                                       ScaffoldMessenger.of(context)
                                         ..clearSnackBars()
                                         ..showSnackBar(
@@ -701,10 +962,12 @@ class SettingsScreen extends ConsumerWidget {
                           color: theme.colorScheme.primary,
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          l10n.settingsBackupSectionTitle,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: Text(
+                            l10n.settingsBackupSectionTitle,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
@@ -728,6 +991,81 @@ class SettingsScreen extends ConsumerWidget {
                       },
                       icon: const Icon(Icons.save_alt_rounded),
                       label: Text(l10n.settingsCreateBackupButton),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final db = ref.read(appDatabaseProvider);
+                        final result = await LocalBackupService(db)
+                            .createLocalBackup(includeCsv: true);
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context)
+                          ..clearSnackBars()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                l10n.settingsCsvExported(
+                                  result.csvFilePath ?? result.jsonFilePath,
+                                ),
+                              ),
+                            ),
+                          );
+                      },
+                      icon: const Icon(Icons.table_view_rounded),
+                      label: Text(l10n.settingsExportCsvButton),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.settingsAutoWeeklyBackupNote,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: theme.colorScheme.error,
+                      ),
+                      onPressed: () async {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (dCtx) => AlertDialog(
+                            title: Text(l10n.settingsClearLocalDataTitle),
+                            content: Text(l10n.settingsClearLocalDataBody),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(dCtx).pop(false),
+                                child: Text(l10n.cancelAction),
+                              ),
+                              FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: theme.colorScheme.error,
+                                  foregroundColor: theme.colorScheme.onError,
+                                ),
+                                onPressed: () => Navigator.of(dCtx).pop(true),
+                                child: Text(l10n.settingsClearLocalDataButton),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true || !context.mounted) return;
+                        await ref
+                            .read(timerControllerProvider.notifier)
+                            .discardActiveSession();
+                        await ref
+                            .read(syncControllerProvider.notifier)
+                            .clearLocalData();
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context)
+                          ..clearSnackBars()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text(l10n.settingsClearLocalDataDone),
+                            ),
+                          );
+                      },
+                      icon: const Icon(Icons.delete_sweep_outlined),
+                      label: Text(l10n.settingsClearLocalDataButton),
                     ),
                     const SizedBox(height: 8),
                     ExpansionTile(
@@ -781,18 +1119,6 @@ class SettingsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-            ),
-            SizedBox(height: tokens.itemSpacing),
-            FilledButton.icon(
-              onPressed: () {
-                if (onBackToToday != null) {
-                  onBackToToday!();
-                } else if (Navigator.of(context).canPop()) {
-                  Navigator.of(context).pop();
-                }
-              },
-              icon: const Icon(Icons.today_rounded),
-              label: Text(l10n.settingsBackToDesignLab),
             ),
           ],
         ),

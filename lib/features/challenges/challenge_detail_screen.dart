@@ -90,6 +90,9 @@ class _ChallengeDetailScreenState extends ConsumerState<ChallengeDetailScreen> {
               ? '—'
               : detail.averageScore!.toStringAsFixed(1);
           final isBelowThreshold = _score.round() < challenge.streakThreshold;
+          final suggestedScore = ref
+              .watch(challengeSuggestedScoreProvider(widget.todayDate))
+              .value;
 
           return Align(
             alignment: Alignment.topCenter,
@@ -208,6 +211,49 @@ class _ChallengeDetailScreenState extends ConsumerState<ChallengeDetailScreen> {
                               ),
                             ],
                           ),
+                          if (suggestedScore != null) ...[
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tokens.subtleSurface,
+                                borderRadius: BorderRadius.circular(
+                                  tokens.chipRadius,
+                                ),
+                                border: Border.all(color: tokens.borderColor),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.auto_awesome_rounded,
+                                    size: 18,
+                                    color: theme.colorScheme.secondary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      l10n.challengesSuggestedScoreLabel(
+                                        suggestedScore,
+                                      ),
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => setState(
+                                      () => _score = suggestedScore.toDouble(),
+                                    ),
+                                    child: Text(l10n.challengesApplySuggestion),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                           Slider(
                             value: _score,
                             min: 0,

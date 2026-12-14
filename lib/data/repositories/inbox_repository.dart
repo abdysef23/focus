@@ -8,6 +8,7 @@ import '../local/database_provider.dart';
 import 'auth_repository.dart';
 import 'today_repository.dart';
 
+/// Bridges Inbox operations directly onto `tasks WHERE bucket = 'inbox'`.
 class InboxRepository {
   InboxRepository(
     this._db, {
@@ -21,11 +22,15 @@ class InboxRepository {
 
   static const int maxNoteLength = 2000;
 
-  Stream<List<InboxItem>> watchInboxItems({bool includeArchived = false}) {
-    return (_db.select(_db.inboxItems)
+  /// Watches active Inbox tasks (`bucket = 'inbox'`, uncompleted, non-deleted).
+  Stream<List<TaskItem>> watchInboxItems({bool includeArchived = false}) {
+    return (_db.select(_db.tasks)
           ..where((t) {
-            final base = t.userId.equals(userId) & t.deletedAt.isNull();
-            return includeArchived ? base : (base & t.isArchived.equals(false));
+            final base = t.userId.equals(userId) &
+                t.bucket.equals('inbox') &
+                t.parentTaskId.isNull() &
+                t.deletedAt.isNull();
+            return includeArchived ? base : (base & t.isCompleted.equals(false));
           })
           ..orderBy([
             (t) => OrderingTerm.desc(t.priority),
@@ -48,11 +53,14 @@ class InboxRepository {
     final cleanNote = _clampNote(note);
     final id = DeterministicUuid.v4();
     final now = UtcTime.now();
-    await _db.into(_db.inboxItems).insert(
-          InboxItemsCompanion.insert(
+    await _db.into(_db.tasks).insert(
+          TasksCompanion.insert(
             id: id,
             userId: userId,
             title: trimmed,
+            date: const Value(null),
+            bucket: const Value('inbox'),
+            plannedWeekStart: const Value(null),
             projectId: Value(projectId),
             estimatedMinutes: Value(estimatedMinutes.clamp(0, 1440)),
             priority: Value(priority.clamp(0, 3)),
@@ -75,8 +83,13 @@ class InboxRepository {
     bool clearNote = false,
   }) async {
     final now = UtcTime.now();
-    await (_db.update(_db.inboxItems)..where((t) => t.id.equals(id))).write(
-      InboxItemsCompanion(
+    await (_db.update(_db.tasks)
+          ..where((t) =>
+              t.id.equals(id) &
+              t.bucket.equals('inbox') &
+              t.deletedAt.isNull()))
+        .write(
+      TasksCompanion(
         title: title != null && title.trim().isNotEmpty
             ? Value(title.trim())
             : const Value.absent(),
@@ -100,32 +113,38 @@ class InboxRepository {
 
   Future<void> softDeleteInboxItem(String id) async {
     final now = UtcTime.now();
-    await (_db.update(_db.inboxItems)..where((t) => t.id.equals(id))).write(
-      InboxItemsCompanion(
-        deletedAt: Value(now),
-        updatedAt: Value(now),
-        isSynced: const Value(false),
-      ),
-    );
+    await _db.transaction(() async {
+      await (_db.update(_db.tasks)
+            ..where((t) =>
+                (t.id.equals(id) | t.parentTaskId.equals(id)) &
+                t.deletedAt.isNull()))
+          .write(
+        TasksCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+          isSynced: const Value(false),
+        ),
+      );
+    });
   }
 
-  /// Schedules an [inboxItemId] into [targetDate] by creating a normal task in
-  /// `tasks` and archiving the inbox item atomically.
+  /// Schedules an active Inbox task (`bucket = 'inbox'`) to [targetDate] by
+  /// converting it atomically into a `'scheduled'` task in `tasks`.
+  /// Rejects archived, completed, or already-scheduled items.
   Future<String> scheduleToDate({
     required String inboxItemId,
     required String targetDate,
   }) async {
-    final item = await (_db.select(_db.inboxItems)
+    final item = await (_db.select(_db.tasks)
           ..where((t) => t.id.equals(inboxItemId) & t.deletedAt.isNull()))
         .getSingleOrNull();
-    if (item == null) {
-      throw StateError('Inbox item does not exist.');
+    if (item == null || item.bucket != 'inbox' || item.isCompleted) {
+      throw StateError('Inbox item does not exist or is already scheduled.');
     }
 
     await _todayRepository.ensureDailyLog(targetDate);
     await _todayRepository.assertDayNotFrozen(targetDate);
 
-    final taskId = DeterministicUuid.v4();
     final now = UtcTime.now();
 
     await _db.transaction(() async {
@@ -138,27 +157,30 @@ class InboxRepository {
       ).getSingle();
       final nextOrder = orderRow.read<int>('next_order');
 
-      await _db.into(_db.tasks).insert(
-            TasksCompanion.insert(
-              id: taskId,
-              userId: userId,
-              title: item.title,
-              date: targetDate,
-              projectId: Value(item.projectId),
-              estimatedMinutes: Value(item.estimatedMinutes),
-              priority: Value(item.priority),
-              note: Value(item.note),
-              sortOrder: Value(nextOrder),
-              createdAt: now,
-              updatedAt: now,
-            ),
-          );
-
-      await (_db.update(_db.inboxItems)
-            ..where((t) => t.id.equals(inboxItemId)))
+      await (_db.update(_db.tasks)
+            ..where((t) =>
+                t.id.equals(inboxItemId) &
+                t.bucket.equals('inbox') &
+                t.deletedAt.isNull()))
           .write(
-        InboxItemsCompanion(
-          isArchived: const Value(true),
+        TasksCompanion(
+          bucket: const Value('scheduled'),
+          date: Value(targetDate),
+          plannedWeekStart: const Value(null),
+          sortOrder: Value(nextOrder),
+          updatedAt: Value(now),
+          isSynced: const Value(false),
+        ),
+      );
+
+      await (_db.update(_db.tasks)
+            ..where((t) =>
+                t.parentTaskId.equals(inboxItemId) & t.deletedAt.isNull()))
+          .write(
+        TasksCompanion(
+          bucket: const Value('scheduled'),
+          date: Value(targetDate),
+          plannedWeekStart: const Value(null),
           updatedAt: Value(now),
           isSynced: const Value(false),
         ),
@@ -166,7 +188,7 @@ class InboxRepository {
     });
 
     await _todayRepository.recomputeDailyStat(targetDate);
-    return taskId;
+    return inboxItemId;
   }
 
   static String? _clampNote(String? raw) {
@@ -190,6 +212,6 @@ final inboxRepositoryProvider = Provider<InboxRepository>((ref) {
   );
 });
 
-final inboxItemsStreamProvider = StreamProvider<List<InboxItem>>((ref) {
+final inboxItemsStreamProvider = StreamProvider<List<TaskItem>>((ref) {
   return ref.watch(inboxRepositoryProvider).watchInboxItems();
 });

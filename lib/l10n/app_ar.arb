@@ -49,7 +49,7 @@
     }
   },
   "todayProgressRingLabel": "نسبة الإنجاز",
-  "todayTasksSummary": "{done} من {total} مهام ورقية",
+  "todayTasksSummary": "{done} من {total} مهام",
   "@todayTasksSummary": {
     "placeholders": {
       "done": { "type": "int" },
@@ -101,7 +101,7 @@
   "todayOffDayBadge": "يوم إجازة",
   "todayMarkOffDay": "تحويل ليوم إجازة",
   "todayResumeNormalDay": "العودة ليوم عادي",
-  "todayOffDayBanner": "اليوم مسجّل كإجازة — لا يكسر الـ Streak ويُستثنى من النسب.",
+  "todayOffDayBanner": "اليوم مسجّل كإجازة — لا يكسر الأيام المتواصلة ويُستثنى من النسب.",
   "todayEmptyTasksTitle": "ما عندك مهام اليوم بعد",
   "todayEmptyTasksSubtitle": "أضف أول مهمة ليومك أو أنشئ مهام متكررة تظهر تلقائياً.",
   "todayCarryoverBannerTitle": "لديك {count} مهام غير منجزة من يوم {date}",
@@ -231,7 +231,6 @@
   "settingsSupabaseStatusPending": "ملف الهجرة (SQL + RLS + Indexes) جاهز في المستودع بانتظار ربط المشروع",
   "settingsAuthTitle": "الحساب والمصادقة (Email + Password)",
   "settingsAuthSubtitle": "تُفعّل في المرحلة 3 بعد ربط Supabase — القراءة والكتابة تعمل محلياً من Drift",
-  "settingsBackToDesignLab": "العودة لليوم",
   "placeholderSectionTitle": "قيد البناء في المراحل القادمة",
   "placeholderChallengesBody": "ستُبنى شاشة التحديات (Heatmap + Streak) في المرحلة 4.",
   "placeholderAnalyticsBody": "ستُبنى شاشة التحليل التراكمي (يومي/أسبوعي/شهري) في المرحلة 4.",
@@ -306,12 +305,12 @@
   "onboardingFinishButton": "ابدأ الآن",
 
   "challengesEmptyTitle": "لا توجد تحديات بعد",
-  "challengesEmptySubtitle": "أنشئ تحدياً بمدة محددة وتابع التزامك يومياً من 0 إلى 10 مع خريطة الألوان والـ Streak.",
+  "challengesEmptySubtitle": "أنشئ تحدياً بمدة محددة وتابع التزامك يومياً من 0 إلى 10 مع خريطة الألوان والأيام المتواصلة.",
   "challengesAddButton": "تحدٍّ جديد",
   "challengesDialogTitle": "إنشاء تحدٍّ جديد",
   "challengesTitleHint": "مثال: الالتزام بـ 4 ساعات تركيز يومياً",
   "challengesDurationDaysLabel": "مدة التحدي (أيام)",
-  "challengesThresholdLabel": "حد احتساب الـ Streak (0 – 10)",
+  "challengesThresholdLabel": "حد احتساب الأيام المتواصلة (0 – 10)",
   "challengesAverageLabel": "المتوسط: {avg}",
   "@challengesAverageLabel": {
     "placeholders": {
@@ -618,5 +617,217 @@
     }
   },
   "syncTooltipSyncing": "جاري المزامنة...",
-  "syncTooltipError": "تعذرت المزامنة — اضغط للمحاولة"
+  "syncTooltipError": "تعذرت المزامنة — اضغط للمحاولة",
+
+  "hubEventsTitle": "الأحداث والمواعيد",
+  "hubEventsSubtitle": "المحاضرات والاختبارات والمواعيد الثابتة (لا تدخل في نسبة المهام)",
+  "eventsScreenTitle": "الأحداث والمواعيد",
+  "eventsAddButton": "حدث جديد",
+  "eventsEditTitle": "تعديل الحدث",
+  "eventsTitleHint": "العنوان (مثل: محاضرة تشريح)",
+  "eventsStartDateLabel": "تاريخ البداية",
+  "eventsEndDateLabel": "تاريخ النهاية (اختياري)",
+  "eventsNoEndDate": "يوم واحد / مفتوح",
+  "eventsStartTimeLabel": "من",
+  "eventsEndTimeLabel": "إلى",
+  "eventsRepeatDaysLabel": "تكرار أسبوعياً في (اختياري)",
+  "eventsNoteHint": "المكان أو ملاحظات (اختياري)",
+  "eventsEmptyTitle": "لا توجد أحداث أو مواعيد مجدولة بعد",
+  "eventsEmptySubtitle": "تظهر المواعيد الثابتة هنا وفي شريط اليوم دون التأثير على نسبة إنجاز مهامك.",
+  "eventsDeleteConfirm": "حذف هذا الحدث؟",
+  "todayEventsBarTitle": "مواعيد اليوم ({count})",
+  "@todayEventsBarTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+
+  "settingsLongBreakInterval": "عدد الجلسات قبل الاستراحة الطويلة",
+  "settingsEndingSoonAlert": "تنبيه قرب الانتهاء (دقائق قبل النهاية)",
+  "timerPhaseShortBreak": "استراحة قصيرة",
+  "timerPhaseLongBreak": "استراحة طويلة",
+  "timerStartBreakButton": "ابدأ الاستراحة ({minutes} د)",
+  "@timerStartBreakButton": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "timerSkipBreakButton": "تخطي الاستراحة",
+  "timerExtendFiveMinButton": "+5 دقائق",
+  "timerEndingSoonSnackbar": "أوشكت الجلسة على الانتهاء",
+
+  "timerBackgroundTitle": "خلفية المؤقت",
+  "timerBgNone": "افتراضي الثيم",
+  "timerBgSereneDawn": "أفق الفجر",
+  "timerBgEmeraldMist": "ضباب الغابة",
+  "timerBgNightSky": "سماء الليل",
+  "timerBgWarmSand": "رمال هادئة",
+  "timerBgInkMinimal": "حِبر هادئ",
+  "timerBgPickPhoto": "اختيار صورة من الجهاز",
+  "timerBgLocalOnlyHint": "تُحفظ محلياً على هذا الجهاز فقط",
+
+  "timerWhiteNoiseTitle": "الضوضاء البيضاء",
+  "timerNoiseOff": "إيقاف",
+  "timerNoiseRain": "مطر هادئ",
+  "timerNoiseWind": "نسيم الغابة",
+  "timerNoiseBrown": "طنين التركيز العميق",
+  "timerNoiseCafe": "أجواء هادئة",
+  "timerNoiseVolumeLabel": "مستوى الصوت",
+
+  "analyticsGanttTitle": "المخطط الزمني الموحد (التركيز والتضييع)",
+  "analyticsGanttEmpty": "سجّل جلسات تركيز أو تضييع وقت في هذه الفترة لعرض المخطط الزمني.",
+  "analyticsGanttFocusLegend": "تركيز (مُجمّع)",
+  "analyticsGanttWasteLegend": "وقت مهدر",
+  "analyticsEstimationTitle": "دقة التقدير لكل مشروع",
+  "analyticsEstimationEmpty": "أضف تقديراً زمنياً لمهام المشاريع ثم ركّز لقياس دقة التقدير.",
+  "analyticsEstimationDetail": "المقدر {est} د · الفعلي {actual} د",
+  "@analyticsEstimationDetail": {
+    "placeholders": {
+      "est": { "type": "int" },
+      "actual": { "type": "int" }
+    }
+  },
+  "challengesSuggestedScoreLabel": "اقتراح مبدئي حسب التزام اليوم: {score}/10",
+  "@challengesSuggestedScoreLabel": {
+    "placeholders": {
+      "score": { "type": "int" }
+    }
+  },
+  "challengesApplySuggestion": "اعتماد",
+  "settingsExportCsvButton": "تصدير نسخة CSV أسبوعية",
+  "settingsCsvExported": "تم حفظ ملف CSV والنسخة الاحتياطية في: {path}",
+  "@settingsCsvExported": {
+    "placeholders": {
+      "path": { "type": "String" }
+    }
+  },
+  "settingsAutoWeeklyBackupNote": "النسخ الاحتياطي الأسبوعي التلقائي مفعّل (JSON + CSV، يحتفظ بآخر 5 نسخ)",
+  "migrationBackupFailedTitle": "يلزم نسخ احتياطي قبل التحديث",
+  "migrationBackupFailedBody": "تعذّر حفظ نسخة احتياطية محلية قبل ترقية قاعدة البيانات. تم إيقاف فتح القاعدة مؤقتاً لحماية بياناتك.\n\nالتفاصيل: {error}",
+  "@migrationBackupFailedBody": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "retryAction": "إعادة المحاولة",
+
+  "navPlanning": "التخطيط",
+  "navFocus": "التركيز",
+  "navGoals": "الأهداف",
+  "todayTopPrioritiesTitle": "أهم ١–٣ مهام",
+  "todayTopPriorityPinTooltip": "تثبيت ضمن أهم ٣ مهام",
+  "todayTopPriorityUnpinTooltip": "إزالة من أهم ٣ مهام",
+  "todayTopPriorityMaxSnackbar": "يمكن تثبيت ٣ مهام كحد أقصى في الأهم اليوم",
+  "planningScheduleTab": "الأسبوع والوارد",
+  "planningSomedayTab": "لاحقاً",
+  "planningRoutinesTab": "المتكررة والمواعيد",
+  "planningUnplannedSection": "غير مخطط",
+  "planningThisWeekHeader": "هذا الأسبوع",
+  "planningThisWeekEmptyCompact": "لا توجد مهام مجدولة لهذا الأسبوع بعد",
+  "planningInboxEmptyCompact": "صندوق الوارد فارغ",
+  "planningSomedayEmpty": "قائمة لاحقاً فارغة — أضف أفكاراً مؤجلة من الإضافة السريعة",
+  "goalsProjectsTab": "المشاريع",
+  "goalsChallengesTab": "التحديات",
+  "quickAddTypeTask": "مهمة",
+  "quickAddTypeEvent": "موعد",
+  "quickAddTitleHint": "ما الذي تريد إنجازه؟",
+  "quickAddDestToday": "اليوم",
+  "quickAddDestTomorrow": "غداً",
+  "quickAddDestThisWeek": "هذا الأسبوع",
+  "quickAddDestInbox": "الوارد",
+  "quickAddDestSomeday": "لاحقاً",
+  "quickAddDestPickDate": "تاريخ محدد",
+  "quickAddSavedSnackbar": "تم الحفظ بنجاح",
+  "quickMoveTooltip": "نقل سريع",
+  "quickMovedSnackbar": "تم النقل إلى {dest}",
+  "@quickMovedSnackbar": {
+    "placeholders": {
+      "dest": { "type": "String" }
+    }
+  },
+  "analyticsFocusSummaryGroup": "ملخص التركيز والأداء",
+  "analyticsEmptyOverview": "ابدأ بإغلاق يومك أو تسجيل جلسة تركيز لتظهر إحصائيات الفترة",
+  "bucketThisWeekLabel": "هذا الأسبوع",
+  "bucketSomedayLabel": "لاحقاً",
+  "bucketInboxLabel": "الوارد",
+  "projectAddSubtaskHint": "إضافة مهمة فرعية",
+
+  "closureStepLabel": "الخطوة {step} من {total}",
+  "@closureStepLabel": {
+    "placeholders": {
+      "step": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "closureStep1Title": "مراجعة المتبقي",
+  "closureStep2Title": "التقييم والتحديات",
+  "closureStep3Title": "جهّز بكرة",
+  "closureStep4Title": "تأكيد وتجميد اليوم",
+  "closureProcrastinationBadge": "تأجلت {count} مرات",
+  "@closureProcrastinationBadge": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "closureActionSplit": "تقسيم",
+  "closureActionSomeday": "لاحقاً",
+  "closureActionDelete": "حذف",
+  "closureSplitTitle": "قسّمها إلى مهام فرعية أصغر",
+  "closureSplitHint": "اكتب مهمة فرعية في كل سطر...",
+  "closurePrepareTomorrowEmpty": "لا توجد مهام مجدولة للغد بعد — أضف مهمة سريعة.",
+  "closureChallengesEmpty": "لا توجد تحديات نشطة لتقييمها اليوم.",
+  "closureFreezeSummary": "حصيلة اليوم: {done}/{total} منجزة. الإغلاق يجمّد السجل التاريخي لليوم.",
+  "@closureFreezeSummary": {
+    "placeholders": {
+      "done": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "closureBackButton": "السابق",
+  "closureNextButton": "التالي",
+  "weeklyReviewBannerTitle": "مراجعة الأسبوع",
+  "weeklyReviewBannerSubtitle": "راجع حصيلة أسبوعك وحدّد تعديل الأسبوع القادم",
+  "weeklyReviewAdjustmentLabel": "ماذا ستغيّر الأسبوع القادم؟",
+  "weeklyReviewLeftoversTitle": "متبقي من الأسبوع الماضي ({count})",
+  "@weeklyReviewLeftoversTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "weeklyReviewSavedSnackbar": "تم حفظ المراجعة الأسبوعية",
+
+  "capacityBarLabel": "المخطط {scheduledMin}د / المتاح {availableMin}د",
+  "@capacityBarLabel": {
+    "placeholders": {
+      "scheduledMin": { "type": "int" },
+      "availableMin": { "type": "int" }
+    }
+  },
+  "capacityOverbookedBadge": "مكتظ — خفف المهام",
+  "capacityOffDayLabel": "يوم راحة — لا يوجد ضغط",
+  "capacityUnestimatedBadge": "(+{count} بدون تقدير)",
+  "@capacityUnestimatedBadge": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "settingsCapacitySectionTitle": "سعة التركيز اليومية",
+  "settingsDailyFocusBudgetLabel": "سقف دقائق التركيز يومياً",
+  "settingsEffectiveHoursLabel": "ساعات العمل الفعلية يومياً",
+  "settingsDefaultTaskEstimateLabel": "التقدير الافتراضي للمهمة (د)",
+
+  "planningViewLists": "قوائم",
+  "planningViewGrid": "شبكة",
+  "planningDayTasksHeader": "مهام اليوم ({count})",
+  "@planningDayTasksHeader": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "planningGridTapHint": "اضغط على أي ساعة لإضافة موعد",
+  "timerStopFirstToSwitchTask": "أوقف المؤقت الحالي أولاً لتبديل المهمة",
+  "settingsClearLocalDataButton": "مسح البيانات المحلية (إعادة ضبط)",
+  "settingsClearLocalDataTitle": "مسح جميع البيانات المحلية؟",
+  "settingsClearLocalDataBody": "سيتم حذف جميع المهام والجلسات والملاحظات المحفوظة محلياً وإعادة ضبط مؤشرات المزامنة على هذا الجهاز. لن يتم حذف بيانات حسابك على السحابة.",
+  "settingsClearLocalDataDone": "تم مسح البيانات المحلية وإعادة الضبط بنجاح"
 }

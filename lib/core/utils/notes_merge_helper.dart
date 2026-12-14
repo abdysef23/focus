@@ -80,8 +80,7 @@ abstract final class NotesMergeHelper {
     }
 
     final joined = renumbered.join('\n');
-    if (joined.length <= NotesHelper.maxNotesLength) return joined;
-    return joined.substring(0, NotesHelper.maxNotesLength);
+    return NotesHelper.safeClamp(joined);
   }
 
   static List<String> _splitCleanLines(String raw) {

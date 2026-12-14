@@ -49,7 +49,7 @@
     }
   },
   "todayProgressRingLabel": "Completion",
-  "todayTasksSummary": "{done} of {total} leaf tasks",
+  "todayTasksSummary": "{done} of {total} tasks",
   "@todayTasksSummary": {
     "placeholders": {
       "done": { "type": "int" },
@@ -231,7 +231,6 @@
   "settingsSupabaseStatusPending": "Migration SQL (RLS + Indexes) prepared in repo, awaiting project connection",
   "settingsAuthTitle": "Account & Auth (Email + Password)",
   "settingsAuthSubtitle": "Enabled in Stage 3 once Supabase is connected — reads/writes work locally via Drift",
-  "settingsBackToDesignLab": "Back to Today",
   "placeholderSectionTitle": "Coming in Upcoming Phases",
   "placeholderChallengesBody": "Challenges (Heatmap + Streak) will be built in Stage 4.",
   "placeholderAnalyticsBody": "Cumulative Analytics (Daily/Weekly/Monthly) will be built in Stage 4.",
@@ -618,5 +617,217 @@
     }
   },
   "syncTooltipSyncing": "Syncing...",
-  "syncTooltipError": "Sync error — tap to retry"
+  "syncTooltipError": "Sync error — tap to retry",
+
+  "hubEventsTitle": "Events & Schedule",
+  "hubEventsSubtitle": "Lectures, exams & fixed times (excluded from task stats)",
+  "eventsScreenTitle": "Events & Schedule",
+  "eventsAddButton": "New Event",
+  "eventsEditTitle": "Edit Event",
+  "eventsTitleHint": "Title (e.g., Anatomy Lecture)",
+  "eventsStartDateLabel": "Start date",
+  "eventsEndDateLabel": "End date (optional)",
+  "eventsNoEndDate": "Single day / Open",
+  "eventsStartTimeLabel": "Start",
+  "eventsEndTimeLabel": "End",
+  "eventsRepeatDaysLabel": "Repeat weekly on (optional)",
+  "eventsNoteHint": "Location or notes (optional)",
+  "eventsEmptyTitle": "No scheduled events yet",
+  "eventsEmptySubtitle": "Fixed appointments appear on your Today bar without lowering task percentages.",
+  "eventsDeleteConfirm": "Delete this event?",
+  "todayEventsBarTitle": "Today's Schedule ({count})",
+  "@todayEventsBarTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+
+  "settingsLongBreakInterval": "Sessions before long break",
+  "settingsEndingSoonAlert": "Ending-soon alert (min before end)",
+  "timerPhaseShortBreak": "Short Break",
+  "timerPhaseLongBreak": "Long Break",
+  "timerStartBreakButton": "Start Break ({minutes}m)",
+  "@timerStartBreakButton": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "timerSkipBreakButton": "Skip Break",
+  "timerExtendFiveMinButton": "+5 min",
+  "timerEndingSoonSnackbar": "Session ending soon",
+
+  "timerBackgroundTitle": "Timer Background",
+  "timerBgNone": "Theme Default",
+  "timerBgSereneDawn": "Dawn Horizon",
+  "timerBgEmeraldMist": "Emerald Forest",
+  "timerBgNightSky": "Starry Night",
+  "timerBgWarmSand": "Calm Sand",
+  "timerBgInkMinimal": "Minimal Ink",
+  "timerBgPickPhoto": "Choose from device",
+  "timerBgLocalOnlyHint": "Stored locally on this device only",
+
+  "timerWhiteNoiseTitle": "Ambient Sound",
+  "timerNoiseOff": "Off",
+  "timerNoiseRain": "Gentle Rain",
+  "timerNoiseWind": "Forest Wind",
+  "timerNoiseBrown": "Deep Focus Hum",
+  "timerNoiseCafe": "Warm Ambience",
+  "timerNoiseVolumeLabel": "Volume",
+
+  "analyticsGanttTitle": "Daily Focus & Waste Timeline",
+  "analyticsGanttEmpty": "Log focus or waste sessions in this period to view timeline.",
+  "analyticsGanttFocusLegend": "Focus (merged)",
+  "analyticsGanttWasteLegend": "Time lost",
+  "analyticsEstimationTitle": "Estimation Accuracy by Project",
+  "analyticsEstimationEmpty": "Add estimated minutes to project tasks and focus to measure accuracy.",
+  "analyticsEstimationDetail": "Est {est}m · Actual {actual}m",
+  "@analyticsEstimationDetail": {
+    "placeholders": {
+      "est": { "type": "int" },
+      "actual": { "type": "int" }
+    }
+  },
+  "challengesSuggestedScoreLabel": "Suggested from today's discipline: {score}/10",
+  "@challengesSuggestedScoreLabel": {
+    "placeholders": {
+      "score": { "type": "int" }
+    }
+  },
+  "challengesApplySuggestion": "Apply",
+  "settingsExportCsvButton": "Export Weekly CSV Backup",
+  "settingsCsvExported": "CSV & backup saved to: {path}",
+  "@settingsCsvExported": {
+    "placeholders": {
+      "path": { "type": "String" }
+    }
+  },
+  "settingsAutoWeeklyBackupNote": "Automatic weekly local backup active (JSON + CSV, keeps latest 5)",
+  "migrationBackupFailedTitle": "Backup Required Before Upgrade",
+  "migrationBackupFailedBody": "Could not create a safety backup before upgrading your local database. Opening has been paused to protect your data.\n\nDetails: {error}",
+  "@migrationBackupFailedBody": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "retryAction": "Retry",
+
+  "navPlanning": "Planning",
+  "navFocus": "Focus",
+  "navGoals": "Goals",
+  "todayTopPrioritiesTitle": "Top 1–3 Priorities",
+  "todayTopPriorityPinTooltip": "Pin to Top Priorities",
+  "todayTopPriorityUnpinTooltip": "Remove from Top Priorities",
+  "todayTopPriorityMaxSnackbar": "You can pin at most 3 top priorities per day",
+  "planningScheduleTab": "Week & Unplanned",
+  "planningSomedayTab": "Someday",
+  "planningRoutinesTab": "Routines & Events",
+  "planningUnplannedSection": "Unplanned",
+  "planningThisWeekHeader": "This Week",
+  "planningThisWeekEmptyCompact": "No tasks planned for this week yet",
+  "planningInboxEmptyCompact": "Inbox is clear",
+  "planningSomedayEmpty": "Someday list is empty — add future ideas via Quick-Add",
+  "goalsProjectsTab": "Projects",
+  "goalsChallengesTab": "Challenges",
+  "quickAddTypeTask": "Task",
+  "quickAddTypeEvent": "Event",
+  "quickAddTitleHint": "What needs to be done?",
+  "quickAddDestToday": "Today",
+  "quickAddDestTomorrow": "Tomorrow",
+  "quickAddDestThisWeek": "This Week",
+  "quickAddDestInbox": "Inbox",
+  "quickAddDestSomeday": "Someday",
+  "quickAddDestPickDate": "Pick Date",
+  "quickAddSavedSnackbar": "Saved cleanly",
+  "quickMoveTooltip": "Quick Move",
+  "quickMovedSnackbar": "Moved to {dest}",
+  "@quickMovedSnackbar": {
+    "placeholders": {
+      "dest": { "type": "String" }
+    }
+  },
+  "analyticsFocusSummaryGroup": "Focus & Performance Summary",
+  "analyticsEmptyOverview": "Complete a focus session or close your day to see period insights",
+  "bucketThisWeekLabel": "This Week",
+  "bucketSomedayLabel": "Someday",
+  "bucketInboxLabel": "Inbox",
+  "projectAddSubtaskHint": "Add subtask",
+
+  "closureStepLabel": "Step {step} of {total}",
+  "@closureStepLabel": {
+    "placeholders": {
+      "step": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "closureStep1Title": "Review Remaining",
+  "closureStep2Title": "Scores & Challenges",
+  "closureStep3Title": "Prepare Tomorrow",
+  "closureStep4Title": "Close & Freeze Day",
+  "closureProcrastinationBadge": "Deferred {count}x",
+  "@closureProcrastinationBadge": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "closureActionSplit": "Split",
+  "closureActionSomeday": "Someday",
+  "closureActionDelete": "Delete",
+  "closureSplitTitle": "Break into smaller subtasks",
+  "closureSplitHint": "One subtask per line...",
+  "closurePrepareTomorrowEmpty": "No tasks scheduled for tomorrow yet — add one cleanly.",
+  "closureChallengesEmpty": "No active challenges to rate today.",
+  "closureFreezeSummary": "Today's record: {done}/{total} completed. Freezing locks historical stats.",
+  "@closureFreezeSummary": {
+    "placeholders": {
+      "done": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "closureBackButton": "Back",
+  "closureNextButton": "Next",
+  "weeklyReviewBannerTitle": "Weekly Review",
+  "weeklyReviewBannerSubtitle": "Reflect on your week & clear previous leftovers",
+  "weeklyReviewAdjustmentLabel": "What will you adjust next week?",
+  "weeklyReviewLeftoversTitle": "Left over from last week ({count})",
+  "@weeklyReviewLeftoversTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "weeklyReviewSavedSnackbar": "Weekly review saved",
+
+  "capacityBarLabel": "{scheduledMin}m scheduled / {availableMin}m available",
+  "@capacityBarLabel": {
+    "placeholders": {
+      "scheduledMin": { "type": "int" },
+      "availableMin": { "type": "int" }
+    }
+  },
+  "capacityOverbookedBadge": "Overbooked",
+  "capacityOffDayLabel": "Off day — capacity paused",
+  "capacityUnestimatedBadge": "(+{count} without estimate)",
+  "@capacityUnestimatedBadge": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "settingsCapacitySectionTitle": "Daily Focus Capacity",
+  "settingsDailyFocusBudgetLabel": "Daily focus budget (min)",
+  "settingsEffectiveHoursLabel": "Effective available hours/day",
+  "settingsDefaultTaskEstimateLabel": "Default task estimate (min)",
+
+  "planningViewLists": "Lists",
+  "planningViewGrid": "Grid",
+  "planningDayTasksHeader": "Tasks ({count})",
+  "@planningDayTasksHeader": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "planningGridTapHint": "Tap any hour slot to add an event",
+  "timerStopFirstToSwitchTask": "Stop the current timer first to switch tasks",
+  "settingsClearLocalDataButton": "Clear Local Data (Reset)",
+  "settingsClearLocalDataTitle": "Clear all local data?",
+  "settingsClearLocalDataBody": "All locally stored tasks, sessions, and notes on this device will be wiped and sync cursors reset. Cloud data in your account will not be deleted.",
+  "settingsClearLocalDataDone": "Local data cleared and reset"
 }

@@ -212,6 +212,52 @@ class $SettingsTable extends Settings
     requiredDuringInsert: false,
     defaultValue: const Constant(1),
   );
+  static const VerificationMeta _dailyFocusBudgetMinMeta =
+      const VerificationMeta('dailyFocusBudgetMin');
+  @override
+  late final GeneratedColumn<int> dailyFocusBudgetMin = GeneratedColumn<int>(
+    'daily_focus_budget_min',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(300),
+  );
+  static const VerificationMeta _effectiveDayHoursMeta = const VerificationMeta(
+    'effectiveDayHours',
+  );
+  @override
+  late final GeneratedColumn<int> effectiveDayHours = GeneratedColumn<int>(
+    'effective_day_hours',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(10),
+  );
+  static const VerificationMeta _defaultTaskEstimateMinMeta =
+      const VerificationMeta('defaultTaskEstimateMin');
+  @override
+  late final GeneratedColumn<int> defaultTaskEstimateMin = GeneratedColumn<int>(
+    'default_task_estimate_min',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _weeklyReviewDayMeta = const VerificationMeta(
+    'weeklyReviewDay',
+  );
+  @override
+  late final GeneratedColumn<int> weeklyReviewDay = GeneratedColumn<int>(
+    'weekly_review_day',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(5),
+  );
   @override
   late final GeneratedColumnWithTypeConverter<DateTime, String> createdAt =
       GeneratedColumn<String>(
@@ -282,6 +328,10 @@ class $SettingsTable extends Settings
     autoStartBreak,
     disableBreaks,
     endingSoonAlertMin,
+    dailyFocusBudgetMin,
+    effectiveDayHours,
+    defaultTaskEstimateMin,
+    weeklyReviewDay,
     createdAt,
     updatedAt,
     serverUpdatedAt,
@@ -448,6 +498,42 @@ class $SettingsTable extends Settings
         ),
       );
     }
+    if (data.containsKey('daily_focus_budget_min')) {
+      context.handle(
+        _dailyFocusBudgetMinMeta,
+        dailyFocusBudgetMin.isAcceptableOrUnknown(
+          data['daily_focus_budget_min']!,
+          _dailyFocusBudgetMinMeta,
+        ),
+      );
+    }
+    if (data.containsKey('effective_day_hours')) {
+      context.handle(
+        _effectiveDayHoursMeta,
+        effectiveDayHours.isAcceptableOrUnknown(
+          data['effective_day_hours']!,
+          _effectiveDayHoursMeta,
+        ),
+      );
+    }
+    if (data.containsKey('default_task_estimate_min')) {
+      context.handle(
+        _defaultTaskEstimateMinMeta,
+        defaultTaskEstimateMin.isAcceptableOrUnknown(
+          data['default_task_estimate_min']!,
+          _defaultTaskEstimateMinMeta,
+        ),
+      );
+    }
+    if (data.containsKey('weekly_review_day')) {
+      context.handle(
+        _weeklyReviewDayMeta,
+        weeklyReviewDay.isAcceptableOrUnknown(
+          data['weekly_review_day']!,
+          _weeklyReviewDayMeta,
+        ),
+      );
+    }
     if (data.containsKey('is_synced')) {
       context.handle(
         _isSyncedMeta,
@@ -531,6 +617,22 @@ class $SettingsTable extends Settings
         DriftSqlType.int,
         data['${effectivePrefix}ending_soon_alert_min'],
       )!,
+      dailyFocusBudgetMin: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}daily_focus_budget_min'],
+      )!,
+      effectiveDayHours: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}effective_day_hours'],
+      )!,
+      defaultTaskEstimateMin: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}default_task_estimate_min'],
+      )!,
+      weeklyReviewDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}weekly_review_day'],
+      )!,
       createdAt: $SettingsTable.$convertercreatedAt.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -599,6 +701,10 @@ class UserSetting extends DataClass implements Insertable<UserSetting> {
   final bool autoStartBreak;
   final bool disableBreaks;
   final int endingSoonAlertMin;
+  final int dailyFocusBudgetMin;
+  final int effectiveDayHours;
+  final int defaultTaskEstimateMin;
+  final int weeklyReviewDay;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? serverUpdatedAt;
@@ -622,6 +728,10 @@ class UserSetting extends DataClass implements Insertable<UserSetting> {
     required this.autoStartBreak,
     required this.disableBreaks,
     required this.endingSoonAlertMin,
+    required this.dailyFocusBudgetMin,
+    required this.effectiveDayHours,
+    required this.defaultTaskEstimateMin,
+    required this.weeklyReviewDay,
     required this.createdAt,
     required this.updatedAt,
     this.serverUpdatedAt,
@@ -650,6 +760,10 @@ class UserSetting extends DataClass implements Insertable<UserSetting> {
     map['auto_start_break'] = Variable<bool>(autoStartBreak);
     map['disable_breaks'] = Variable<bool>(disableBreaks);
     map['ending_soon_alert_min'] = Variable<int>(endingSoonAlertMin);
+    map['daily_focus_budget_min'] = Variable<int>(dailyFocusBudgetMin);
+    map['effective_day_hours'] = Variable<int>(effectiveDayHours);
+    map['default_task_estimate_min'] = Variable<int>(defaultTaskEstimateMin);
+    map['weekly_review_day'] = Variable<int>(weeklyReviewDay);
     {
       map['created_at'] = Variable<String>(
         $SettingsTable.$convertercreatedAt.toSql(createdAt),
@@ -695,6 +809,10 @@ class UserSetting extends DataClass implements Insertable<UserSetting> {
       autoStartBreak: Value(autoStartBreak),
       disableBreaks: Value(disableBreaks),
       endingSoonAlertMin: Value(endingSoonAlertMin),
+      dailyFocusBudgetMin: Value(dailyFocusBudgetMin),
+      effectiveDayHours: Value(effectiveDayHours),
+      defaultTaskEstimateMin: Value(defaultTaskEstimateMin),
+      weeklyReviewDay: Value(weeklyReviewDay),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       serverUpdatedAt: serverUpdatedAt == null && nullToAbsent
@@ -736,6 +854,14 @@ class UserSetting extends DataClass implements Insertable<UserSetting> {
       autoStartBreak: serializer.fromJson<bool>(json['autoStartBreak']),
       disableBreaks: serializer.fromJson<bool>(json['disableBreaks']),
       endingSoonAlertMin: serializer.fromJson<int>(json['endingSoonAlertMin']),
+      dailyFocusBudgetMin: serializer.fromJson<int>(
+        json['dailyFocusBudgetMin'],
+      ),
+      effectiveDayHours: serializer.fromJson<int>(json['effectiveDayHours']),
+      defaultTaskEstimateMin: serializer.fromJson<int>(
+        json['defaultTaskEstimateMin'],
+      ),
+      weeklyReviewDay: serializer.fromJson<int>(json['weeklyReviewDay']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       serverUpdatedAt: serializer.fromJson<DateTime?>(json['serverUpdatedAt']),
@@ -764,6 +890,10 @@ class UserSetting extends DataClass implements Insertable<UserSetting> {
       'autoStartBreak': serializer.toJson<bool>(autoStartBreak),
       'disableBreaks': serializer.toJson<bool>(disableBreaks),
       'endingSoonAlertMin': serializer.toJson<int>(endingSoonAlertMin),
+      'dailyFocusBudgetMin': serializer.toJson<int>(dailyFocusBudgetMin),
+      'effectiveDayHours': serializer.toJson<int>(effectiveDayHours),
+      'defaultTaskEstimateMin': serializer.toJson<int>(defaultTaskEstimateMin),
+      'weeklyReviewDay': serializer.toJson<int>(weeklyReviewDay),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'serverUpdatedAt': serializer.toJson<DateTime?>(serverUpdatedAt),
@@ -790,6 +920,10 @@ class UserSetting extends DataClass implements Insertable<UserSetting> {
     bool? autoStartBreak,
     bool? disableBreaks,
     int? endingSoonAlertMin,
+    int? dailyFocusBudgetMin,
+    int? effectiveDayHours,
+    int? defaultTaskEstimateMin,
+    int? weeklyReviewDay,
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> serverUpdatedAt = const Value.absent(),
@@ -816,6 +950,11 @@ class UserSetting extends DataClass implements Insertable<UserSetting> {
     autoStartBreak: autoStartBreak ?? this.autoStartBreak,
     disableBreaks: disableBreaks ?? this.disableBreaks,
     endingSoonAlertMin: endingSoonAlertMin ?? this.endingSoonAlertMin,
+    dailyFocusBudgetMin: dailyFocusBudgetMin ?? this.dailyFocusBudgetMin,
+    effectiveDayHours: effectiveDayHours ?? this.effectiveDayHours,
+    defaultTaskEstimateMin:
+        defaultTaskEstimateMin ?? this.defaultTaskEstimateMin,
+    weeklyReviewDay: weeklyReviewDay ?? this.weeklyReviewDay,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     serverUpdatedAt: serverUpdatedAt.present
@@ -873,6 +1012,18 @@ class UserSetting extends DataClass implements Insertable<UserSetting> {
       endingSoonAlertMin: data.endingSoonAlertMin.present
           ? data.endingSoonAlertMin.value
           : this.endingSoonAlertMin,
+      dailyFocusBudgetMin: data.dailyFocusBudgetMin.present
+          ? data.dailyFocusBudgetMin.value
+          : this.dailyFocusBudgetMin,
+      effectiveDayHours: data.effectiveDayHours.present
+          ? data.effectiveDayHours.value
+          : this.effectiveDayHours,
+      defaultTaskEstimateMin: data.defaultTaskEstimateMin.present
+          ? data.defaultTaskEstimateMin.value
+          : this.defaultTaskEstimateMin,
+      weeklyReviewDay: data.weeklyReviewDay.present
+          ? data.weeklyReviewDay.value
+          : this.weeklyReviewDay,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       serverUpdatedAt: data.serverUpdatedAt.present
@@ -903,6 +1054,10 @@ class UserSetting extends DataClass implements Insertable<UserSetting> {
           ..write('autoStartBreak: $autoStartBreak, ')
           ..write('disableBreaks: $disableBreaks, ')
           ..write('endingSoonAlertMin: $endingSoonAlertMin, ')
+          ..write('dailyFocusBudgetMin: $dailyFocusBudgetMin, ')
+          ..write('effectiveDayHours: $effectiveDayHours, ')
+          ..write('defaultTaskEstimateMin: $defaultTaskEstimateMin, ')
+          ..write('weeklyReviewDay: $weeklyReviewDay, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('serverUpdatedAt: $serverUpdatedAt, ')
@@ -931,6 +1086,10 @@ class UserSetting extends DataClass implements Insertable<UserSetting> {
     autoStartBreak,
     disableBreaks,
     endingSoonAlertMin,
+    dailyFocusBudgetMin,
+    effectiveDayHours,
+    defaultTaskEstimateMin,
+    weeklyReviewDay,
     createdAt,
     updatedAt,
     serverUpdatedAt,
@@ -958,6 +1117,10 @@ class UserSetting extends DataClass implements Insertable<UserSetting> {
           other.autoStartBreak == this.autoStartBreak &&
           other.disableBreaks == this.disableBreaks &&
           other.endingSoonAlertMin == this.endingSoonAlertMin &&
+          other.dailyFocusBudgetMin == this.dailyFocusBudgetMin &&
+          other.effectiveDayHours == this.effectiveDayHours &&
+          other.defaultTaskEstimateMin == this.defaultTaskEstimateMin &&
+          other.weeklyReviewDay == this.weeklyReviewDay &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.serverUpdatedAt == this.serverUpdatedAt &&
@@ -983,6 +1146,10 @@ class SettingsCompanion extends UpdateCompanion<UserSetting> {
   final Value<bool> autoStartBreak;
   final Value<bool> disableBreaks;
   final Value<int> endingSoonAlertMin;
+  final Value<int> dailyFocusBudgetMin;
+  final Value<int> effectiveDayHours;
+  final Value<int> defaultTaskEstimateMin;
+  final Value<int> weeklyReviewDay;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> serverUpdatedAt;
@@ -1007,6 +1174,10 @@ class SettingsCompanion extends UpdateCompanion<UserSetting> {
     this.autoStartBreak = const Value.absent(),
     this.disableBreaks = const Value.absent(),
     this.endingSoonAlertMin = const Value.absent(),
+    this.dailyFocusBudgetMin = const Value.absent(),
+    this.effectiveDayHours = const Value.absent(),
+    this.defaultTaskEstimateMin = const Value.absent(),
+    this.weeklyReviewDay = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.serverUpdatedAt = const Value.absent(),
@@ -1032,6 +1203,10 @@ class SettingsCompanion extends UpdateCompanion<UserSetting> {
     this.autoStartBreak = const Value.absent(),
     this.disableBreaks = const Value.absent(),
     this.endingSoonAlertMin = const Value.absent(),
+    this.dailyFocusBudgetMin = const Value.absent(),
+    this.effectiveDayHours = const Value.absent(),
+    this.defaultTaskEstimateMin = const Value.absent(),
+    this.weeklyReviewDay = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.serverUpdatedAt = const Value.absent(),
@@ -1060,6 +1235,10 @@ class SettingsCompanion extends UpdateCompanion<UserSetting> {
     Expression<bool>? autoStartBreak,
     Expression<bool>? disableBreaks,
     Expression<int>? endingSoonAlertMin,
+    Expression<int>? dailyFocusBudgetMin,
+    Expression<int>? effectiveDayHours,
+    Expression<int>? defaultTaskEstimateMin,
+    Expression<int>? weeklyReviewDay,
     Expression<String>? createdAt,
     Expression<String>? updatedAt,
     Expression<String>? serverUpdatedAt,
@@ -1089,6 +1268,12 @@ class SettingsCompanion extends UpdateCompanion<UserSetting> {
       if (disableBreaks != null) 'disable_breaks': disableBreaks,
       if (endingSoonAlertMin != null)
         'ending_soon_alert_min': endingSoonAlertMin,
+      if (dailyFocusBudgetMin != null)
+        'daily_focus_budget_min': dailyFocusBudgetMin,
+      if (effectiveDayHours != null) 'effective_day_hours': effectiveDayHours,
+      if (defaultTaskEstimateMin != null)
+        'default_task_estimate_min': defaultTaskEstimateMin,
+      if (weeklyReviewDay != null) 'weekly_review_day': weeklyReviewDay,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (serverUpdatedAt != null) 'server_updated_at': serverUpdatedAt,
@@ -1116,6 +1301,10 @@ class SettingsCompanion extends UpdateCompanion<UserSetting> {
     Value<bool>? autoStartBreak,
     Value<bool>? disableBreaks,
     Value<int>? endingSoonAlertMin,
+    Value<int>? dailyFocusBudgetMin,
+    Value<int>? effectiveDayHours,
+    Value<int>? defaultTaskEstimateMin,
+    Value<int>? weeklyReviewDay,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? serverUpdatedAt,
@@ -1142,6 +1331,11 @@ class SettingsCompanion extends UpdateCompanion<UserSetting> {
       autoStartBreak: autoStartBreak ?? this.autoStartBreak,
       disableBreaks: disableBreaks ?? this.disableBreaks,
       endingSoonAlertMin: endingSoonAlertMin ?? this.endingSoonAlertMin,
+      dailyFocusBudgetMin: dailyFocusBudgetMin ?? this.dailyFocusBudgetMin,
+      effectiveDayHours: effectiveDayHours ?? this.effectiveDayHours,
+      defaultTaskEstimateMin:
+          defaultTaskEstimateMin ?? this.defaultTaskEstimateMin,
+      weeklyReviewDay: weeklyReviewDay ?? this.weeklyReviewDay,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       serverUpdatedAt: serverUpdatedAt ?? this.serverUpdatedAt,
@@ -1209,6 +1403,20 @@ class SettingsCompanion extends UpdateCompanion<UserSetting> {
     if (endingSoonAlertMin.present) {
       map['ending_soon_alert_min'] = Variable<int>(endingSoonAlertMin.value);
     }
+    if (dailyFocusBudgetMin.present) {
+      map['daily_focus_budget_min'] = Variable<int>(dailyFocusBudgetMin.value);
+    }
+    if (effectiveDayHours.present) {
+      map['effective_day_hours'] = Variable<int>(effectiveDayHours.value);
+    }
+    if (defaultTaskEstimateMin.present) {
+      map['default_task_estimate_min'] = Variable<int>(
+        defaultTaskEstimateMin.value,
+      );
+    }
+    if (weeklyReviewDay.present) {
+      map['weekly_review_day'] = Variable<int>(weeklyReviewDay.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<String>(
         $SettingsTable.$convertercreatedAt.toSql(createdAt.value),
@@ -1258,6 +1466,10 @@ class SettingsCompanion extends UpdateCompanion<UserSetting> {
           ..write('autoStartBreak: $autoStartBreak, ')
           ..write('disableBreaks: $disableBreaks, ')
           ..write('endingSoonAlertMin: $endingSoonAlertMin, ')
+          ..write('dailyFocusBudgetMin: $dailyFocusBudgetMin, ')
+          ..write('effectiveDayHours: $effectiveDayHours, ')
+          ..write('defaultTaskEstimateMin: $defaultTaskEstimateMin, ')
+          ..write('weeklyReviewDay: $weeklyReviewDay, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('serverUpdatedAt: $serverUpdatedAt, ')
@@ -4481,9 +4693,30 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskItem> {
   late final GeneratedColumn<String> date = GeneratedColumn<String>(
     'date',
     aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _bucketMeta = const VerificationMeta('bucket');
+  @override
+  late final GeneratedColumn<String> bucket = GeneratedColumn<String>(
+    'bucket',
+    aliasedName,
     false,
     type: DriftSqlType.string,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('scheduled'),
+  );
+  static const VerificationMeta _plannedWeekStartMeta = const VerificationMeta(
+    'plannedWeekStart',
+  );
+  @override
+  late final GeneratedColumn<String> plannedWeekStart = GeneratedColumn<String>(
+    'planned_week_start',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _isCompletedMeta = const VerificationMeta(
     'isCompleted',
@@ -4610,6 +4843,33 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskItem> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _isTopPriorityMeta = const VerificationMeta(
+    'isTopPriority',
+  );
+  @override
+  late final GeneratedColumn<bool> isTopPriority = GeneratedColumn<bool>(
+    'is_top_priority',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_top_priority" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _deferCountMeta = const VerificationMeta(
+    'deferCount',
+  );
+  @override
+  late final GeneratedColumn<int> deferCount = GeneratedColumn<int>(
+    'defer_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   late final GeneratedColumnWithTypeConverter<DateTime, String> createdAt =
       GeneratedColumn<String>(
@@ -4667,6 +4927,8 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskItem> {
     userId,
     title,
     date,
+    bucket,
+    plannedWeekStart,
     isCompleted,
     completedAt,
     parentTaskId,
@@ -4678,6 +4940,8 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskItem> {
     customPomodoroMin,
     priority,
     note,
+    isTopPriority,
+    deferCount,
     createdAt,
     updatedAt,
     serverUpdatedAt,
@@ -4722,8 +4986,21 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskItem> {
         _dateMeta,
         date.isAcceptableOrUnknown(data['date']!, _dateMeta),
       );
-    } else if (isInserting) {
-      context.missing(_dateMeta);
+    }
+    if (data.containsKey('bucket')) {
+      context.handle(
+        _bucketMeta,
+        bucket.isAcceptableOrUnknown(data['bucket']!, _bucketMeta),
+      );
+    }
+    if (data.containsKey('planned_week_start')) {
+      context.handle(
+        _plannedWeekStartMeta,
+        plannedWeekStart.isAcceptableOrUnknown(
+          data['planned_week_start']!,
+          _plannedWeekStartMeta,
+        ),
+      );
     }
     if (data.containsKey('is_completed')) {
       context.handle(
@@ -4803,6 +5080,21 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskItem> {
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
+    if (data.containsKey('is_top_priority')) {
+      context.handle(
+        _isTopPriorityMeta,
+        isTopPriority.isAcceptableOrUnknown(
+          data['is_top_priority']!,
+          _isTopPriorityMeta,
+        ),
+      );
+    }
+    if (data.containsKey('defer_count')) {
+      context.handle(
+        _deferCountMeta,
+        deferCount.isAcceptableOrUnknown(data['defer_count']!, _deferCountMeta),
+      );
+    }
     if (data.containsKey('is_synced')) {
       context.handle(
         _isSyncedMeta,
@@ -4833,7 +5125,15 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskItem> {
       date: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}date'],
+      ),
+      bucket: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bucket'],
       )!,
+      plannedWeekStart: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}planned_week_start'],
+      ),
       isCompleted: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_completed'],
@@ -4880,6 +5180,14 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskItem> {
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       ),
+      isTopPriority: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_top_priority'],
+      )!,
+      deferCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}defer_count'],
+      )!,
       createdAt: $TasksTable.$convertercreatedAt.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -4938,7 +5246,9 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
   final String id;
   final String userId;
   final String title;
-  final String date;
+  final String? date;
+  final String bucket;
+  final String? plannedWeekStart;
   final bool isCompleted;
   final DateTime? completedAt;
   final String? parentTaskId;
@@ -4950,6 +5260,8 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
   final int? customPomodoroMin;
   final int priority;
   final String? note;
+  final bool isTopPriority;
+  final int deferCount;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? serverUpdatedAt;
@@ -4959,7 +5271,9 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
     required this.id,
     required this.userId,
     required this.title,
-    required this.date,
+    this.date,
+    required this.bucket,
+    this.plannedWeekStart,
     required this.isCompleted,
     this.completedAt,
     this.parentTaskId,
@@ -4971,6 +5285,8 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
     this.customPomodoroMin,
     required this.priority,
     this.note,
+    required this.isTopPriority,
+    required this.deferCount,
     required this.createdAt,
     required this.updatedAt,
     this.serverUpdatedAt,
@@ -4983,7 +5299,13 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
     map['id'] = Variable<String>(id);
     map['user_id'] = Variable<String>(userId);
     map['title'] = Variable<String>(title);
-    map['date'] = Variable<String>(date);
+    if (!nullToAbsent || date != null) {
+      map['date'] = Variable<String>(date);
+    }
+    map['bucket'] = Variable<String>(bucket);
+    if (!nullToAbsent || plannedWeekStart != null) {
+      map['planned_week_start'] = Variable<String>(plannedWeekStart);
+    }
     map['is_completed'] = Variable<bool>(isCompleted);
     if (!nullToAbsent || completedAt != null) {
       map['completed_at'] = Variable<String>(
@@ -5011,6 +5333,8 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
     }
+    map['is_top_priority'] = Variable<bool>(isTopPriority);
+    map['defer_count'] = Variable<int>(deferCount);
     {
       map['created_at'] = Variable<String>(
         $TasksTable.$convertercreatedAt.toSql(createdAt),
@@ -5040,7 +5364,11 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
       id: Value(id),
       userId: Value(userId),
       title: Value(title),
-      date: Value(date),
+      date: date == null && nullToAbsent ? const Value.absent() : Value(date),
+      bucket: Value(bucket),
+      plannedWeekStart: plannedWeekStart == null && nullToAbsent
+          ? const Value.absent()
+          : Value(plannedWeekStart),
       isCompleted: Value(isCompleted),
       completedAt: completedAt == null && nullToAbsent
           ? const Value.absent()
@@ -5064,6 +5392,8 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
           : Value(customPomodoroMin),
       priority: Value(priority),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      isTopPriority: Value(isTopPriority),
+      deferCount: Value(deferCount),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       serverUpdatedAt: serverUpdatedAt == null && nullToAbsent
@@ -5085,7 +5415,9 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
       id: serializer.fromJson<String>(json['id']),
       userId: serializer.fromJson<String>(json['userId']),
       title: serializer.fromJson<String>(json['title']),
-      date: serializer.fromJson<String>(json['date']),
+      date: serializer.fromJson<String?>(json['date']),
+      bucket: serializer.fromJson<String>(json['bucket']),
+      plannedWeekStart: serializer.fromJson<String?>(json['plannedWeekStart']),
       isCompleted: serializer.fromJson<bool>(json['isCompleted']),
       completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
       parentTaskId: serializer.fromJson<String?>(json['parentTaskId']),
@@ -5099,6 +5431,8 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
       customPomodoroMin: serializer.fromJson<int?>(json['customPomodoroMin']),
       priority: serializer.fromJson<int>(json['priority']),
       note: serializer.fromJson<String?>(json['note']),
+      isTopPriority: serializer.fromJson<bool>(json['isTopPriority']),
+      deferCount: serializer.fromJson<int>(json['deferCount']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       serverUpdatedAt: serializer.fromJson<DateTime?>(json['serverUpdatedAt']),
@@ -5113,7 +5447,9 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
       'id': serializer.toJson<String>(id),
       'userId': serializer.toJson<String>(userId),
       'title': serializer.toJson<String>(title),
-      'date': serializer.toJson<String>(date),
+      'date': serializer.toJson<String?>(date),
+      'bucket': serializer.toJson<String>(bucket),
+      'plannedWeekStart': serializer.toJson<String?>(plannedWeekStart),
       'isCompleted': serializer.toJson<bool>(isCompleted),
       'completedAt': serializer.toJson<DateTime?>(completedAt),
       'parentTaskId': serializer.toJson<String?>(parentTaskId),
@@ -5125,6 +5461,8 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
       'customPomodoroMin': serializer.toJson<int?>(customPomodoroMin),
       'priority': serializer.toJson<int>(priority),
       'note': serializer.toJson<String?>(note),
+      'isTopPriority': serializer.toJson<bool>(isTopPriority),
+      'deferCount': serializer.toJson<int>(deferCount),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'serverUpdatedAt': serializer.toJson<DateTime?>(serverUpdatedAt),
@@ -5137,7 +5475,9 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
     String? id,
     String? userId,
     String? title,
-    String? date,
+    Value<String?> date = const Value.absent(),
+    String? bucket,
+    Value<String?> plannedWeekStart = const Value.absent(),
     bool? isCompleted,
     Value<DateTime?> completedAt = const Value.absent(),
     Value<String?> parentTaskId = const Value.absent(),
@@ -5149,6 +5489,8 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
     Value<int?> customPomodoroMin = const Value.absent(),
     int? priority,
     Value<String?> note = const Value.absent(),
+    bool? isTopPriority,
+    int? deferCount,
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> serverUpdatedAt = const Value.absent(),
@@ -5158,7 +5500,11 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
     id: id ?? this.id,
     userId: userId ?? this.userId,
     title: title ?? this.title,
-    date: date ?? this.date,
+    date: date.present ? date.value : this.date,
+    bucket: bucket ?? this.bucket,
+    plannedWeekStart: plannedWeekStart.present
+        ? plannedWeekStart.value
+        : this.plannedWeekStart,
     isCompleted: isCompleted ?? this.isCompleted,
     completedAt: completedAt.present ? completedAt.value : this.completedAt,
     parentTaskId: parentTaskId.present ? parentTaskId.value : this.parentTaskId,
@@ -5176,6 +5522,8 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
         : this.customPomodoroMin,
     priority: priority ?? this.priority,
     note: note.present ? note.value : this.note,
+    isTopPriority: isTopPriority ?? this.isTopPriority,
+    deferCount: deferCount ?? this.deferCount,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     serverUpdatedAt: serverUpdatedAt.present
@@ -5190,6 +5538,10 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
       userId: data.userId.present ? data.userId.value : this.userId,
       title: data.title.present ? data.title.value : this.title,
       date: data.date.present ? data.date.value : this.date,
+      bucket: data.bucket.present ? data.bucket.value : this.bucket,
+      plannedWeekStart: data.plannedWeekStart.present
+          ? data.plannedWeekStart.value
+          : this.plannedWeekStart,
       isCompleted: data.isCompleted.present
           ? data.isCompleted.value
           : this.isCompleted,
@@ -5215,6 +5567,12 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
           : this.customPomodoroMin,
       priority: data.priority.present ? data.priority.value : this.priority,
       note: data.note.present ? data.note.value : this.note,
+      isTopPriority: data.isTopPriority.present
+          ? data.isTopPriority.value
+          : this.isTopPriority,
+      deferCount: data.deferCount.present
+          ? data.deferCount.value
+          : this.deferCount,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       serverUpdatedAt: data.serverUpdatedAt.present
@@ -5232,6 +5590,8 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
           ..write('userId: $userId, ')
           ..write('title: $title, ')
           ..write('date: $date, ')
+          ..write('bucket: $bucket, ')
+          ..write('plannedWeekStart: $plannedWeekStart, ')
           ..write('isCompleted: $isCompleted, ')
           ..write('completedAt: $completedAt, ')
           ..write('parentTaskId: $parentTaskId, ')
@@ -5243,6 +5603,8 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
           ..write('customPomodoroMin: $customPomodoroMin, ')
           ..write('priority: $priority, ')
           ..write('note: $note, ')
+          ..write('isTopPriority: $isTopPriority, ')
+          ..write('deferCount: $deferCount, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('serverUpdatedAt: $serverUpdatedAt, ')
@@ -5253,11 +5615,13 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     userId,
     title,
     date,
+    bucket,
+    plannedWeekStart,
     isCompleted,
     completedAt,
     parentTaskId,
@@ -5269,12 +5633,14 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
     customPomodoroMin,
     priority,
     note,
+    isTopPriority,
+    deferCount,
     createdAt,
     updatedAt,
     serverUpdatedAt,
     deletedAt,
     isSynced,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -5283,6 +5649,8 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
           other.userId == this.userId &&
           other.title == this.title &&
           other.date == this.date &&
+          other.bucket == this.bucket &&
+          other.plannedWeekStart == this.plannedWeekStart &&
           other.isCompleted == this.isCompleted &&
           other.completedAt == this.completedAt &&
           other.parentTaskId == this.parentTaskId &&
@@ -5294,6 +5662,8 @@ class TaskItem extends DataClass implements Insertable<TaskItem> {
           other.customPomodoroMin == this.customPomodoroMin &&
           other.priority == this.priority &&
           other.note == this.note &&
+          other.isTopPriority == this.isTopPriority &&
+          other.deferCount == this.deferCount &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.serverUpdatedAt == this.serverUpdatedAt &&
@@ -5305,7 +5675,9 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
   final Value<String> id;
   final Value<String> userId;
   final Value<String> title;
-  final Value<String> date;
+  final Value<String?> date;
+  final Value<String> bucket;
+  final Value<String?> plannedWeekStart;
   final Value<bool> isCompleted;
   final Value<DateTime?> completedAt;
   final Value<String?> parentTaskId;
@@ -5317,6 +5689,8 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
   final Value<int?> customPomodoroMin;
   final Value<int> priority;
   final Value<String?> note;
+  final Value<bool> isTopPriority;
+  final Value<int> deferCount;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> serverUpdatedAt;
@@ -5328,6 +5702,8 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
     this.userId = const Value.absent(),
     this.title = const Value.absent(),
     this.date = const Value.absent(),
+    this.bucket = const Value.absent(),
+    this.plannedWeekStart = const Value.absent(),
     this.isCompleted = const Value.absent(),
     this.completedAt = const Value.absent(),
     this.parentTaskId = const Value.absent(),
@@ -5339,6 +5715,8 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
     this.customPomodoroMin = const Value.absent(),
     this.priority = const Value.absent(),
     this.note = const Value.absent(),
+    this.isTopPriority = const Value.absent(),
+    this.deferCount = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.serverUpdatedAt = const Value.absent(),
@@ -5350,7 +5728,9 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
     required String id,
     required String userId,
     required String title,
-    required String date,
+    this.date = const Value.absent(),
+    this.bucket = const Value.absent(),
+    this.plannedWeekStart = const Value.absent(),
     this.isCompleted = const Value.absent(),
     this.completedAt = const Value.absent(),
     this.parentTaskId = const Value.absent(),
@@ -5362,6 +5742,8 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
     this.customPomodoroMin = const Value.absent(),
     this.priority = const Value.absent(),
     this.note = const Value.absent(),
+    this.isTopPriority = const Value.absent(),
+    this.deferCount = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.serverUpdatedAt = const Value.absent(),
@@ -5371,7 +5753,6 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
   }) : id = Value(id),
        userId = Value(userId),
        title = Value(title),
-       date = Value(date),
        createdAt = Value(createdAt),
        updatedAt = Value(updatedAt);
   static Insertable<TaskItem> custom({
@@ -5379,6 +5760,8 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
     Expression<String>? userId,
     Expression<String>? title,
     Expression<String>? date,
+    Expression<String>? bucket,
+    Expression<String>? plannedWeekStart,
     Expression<bool>? isCompleted,
     Expression<String>? completedAt,
     Expression<String>? parentTaskId,
@@ -5390,6 +5773,8 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
     Expression<int>? customPomodoroMin,
     Expression<int>? priority,
     Expression<String>? note,
+    Expression<bool>? isTopPriority,
+    Expression<int>? deferCount,
     Expression<String>? createdAt,
     Expression<String>? updatedAt,
     Expression<String>? serverUpdatedAt,
@@ -5402,6 +5787,8 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
       if (userId != null) 'user_id': userId,
       if (title != null) 'title': title,
       if (date != null) 'date': date,
+      if (bucket != null) 'bucket': bucket,
+      if (plannedWeekStart != null) 'planned_week_start': plannedWeekStart,
       if (isCompleted != null) 'is_completed': isCompleted,
       if (completedAt != null) 'completed_at': completedAt,
       if (parentTaskId != null) 'parent_task_id': parentTaskId,
@@ -5413,6 +5800,8 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
       if (customPomodoroMin != null) 'custom_pomodoro_min': customPomodoroMin,
       if (priority != null) 'priority': priority,
       if (note != null) 'note': note,
+      if (isTopPriority != null) 'is_top_priority': isTopPriority,
+      if (deferCount != null) 'defer_count': deferCount,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (serverUpdatedAt != null) 'server_updated_at': serverUpdatedAt,
@@ -5426,7 +5815,9 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
     Value<String>? id,
     Value<String>? userId,
     Value<String>? title,
-    Value<String>? date,
+    Value<String?>? date,
+    Value<String>? bucket,
+    Value<String?>? plannedWeekStart,
     Value<bool>? isCompleted,
     Value<DateTime?>? completedAt,
     Value<String?>? parentTaskId,
@@ -5438,6 +5829,8 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
     Value<int?>? customPomodoroMin,
     Value<int>? priority,
     Value<String?>? note,
+    Value<bool>? isTopPriority,
+    Value<int>? deferCount,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? serverUpdatedAt,
@@ -5450,6 +5843,8 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
       userId: userId ?? this.userId,
       title: title ?? this.title,
       date: date ?? this.date,
+      bucket: bucket ?? this.bucket,
+      plannedWeekStart: plannedWeekStart ?? this.plannedWeekStart,
       isCompleted: isCompleted ?? this.isCompleted,
       completedAt: completedAt ?? this.completedAt,
       parentTaskId: parentTaskId ?? this.parentTaskId,
@@ -5461,6 +5856,8 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
       customPomodoroMin: customPomodoroMin ?? this.customPomodoroMin,
       priority: priority ?? this.priority,
       note: note ?? this.note,
+      isTopPriority: isTopPriority ?? this.isTopPriority,
+      deferCount: deferCount ?? this.deferCount,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       serverUpdatedAt: serverUpdatedAt ?? this.serverUpdatedAt,
@@ -5484,6 +5881,12 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
     }
     if (date.present) {
       map['date'] = Variable<String>(date.value);
+    }
+    if (bucket.present) {
+      map['bucket'] = Variable<String>(bucket.value);
+    }
+    if (plannedWeekStart.present) {
+      map['planned_week_start'] = Variable<String>(plannedWeekStart.value);
     }
     if (isCompleted.present) {
       map['is_completed'] = Variable<bool>(isCompleted.value);
@@ -5519,6 +5922,12 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
     }
     if (note.present) {
       map['note'] = Variable<String>(note.value);
+    }
+    if (isTopPriority.present) {
+      map['is_top_priority'] = Variable<bool>(isTopPriority.value);
+    }
+    if (deferCount.present) {
+      map['defer_count'] = Variable<int>(deferCount.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<String>(
@@ -5556,6 +5965,8 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
           ..write('userId: $userId, ')
           ..write('title: $title, ')
           ..write('date: $date, ')
+          ..write('bucket: $bucket, ')
+          ..write('plannedWeekStart: $plannedWeekStart, ')
           ..write('isCompleted: $isCompleted, ')
           ..write('completedAt: $completedAt, ')
           ..write('parentTaskId: $parentTaskId, ')
@@ -5567,6 +5978,8 @@ class TasksCompanion extends UpdateCompanion<TaskItem> {
           ..write('customPomodoroMin: $customPomodoroMin, ')
           ..write('priority: $priority, ')
           ..write('note: $note, ')
+          ..write('isTopPriority: $isTopPriority, ')
+          ..write('deferCount: $deferCount, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('serverUpdatedAt: $serverUpdatedAt, ')
@@ -10302,6 +10715,16 @@ class $ActiveTimersTable extends ActiveTimers
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _phaseMeta = const VerificationMeta('phase');
+  @override
+  late final GeneratedColumn<String> phase = GeneratedColumn<String>(
+    'phase',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('focus'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -10315,6 +10738,7 @@ class $ActiveTimersTable extends ActiveTimers
     startedAt,
     pausedAt,
     accumulatedPausedSec,
+    phase,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -10394,6 +10818,12 @@ class $ActiveTimersTable extends ActiveTimers
         ),
       );
     }
+    if (data.containsKey('phase')) {
+      context.handle(
+        _phaseMeta,
+        phase.isAcceptableOrUnknown(data['phase']!, _phaseMeta),
+      );
+    }
     return context;
   }
 
@@ -10451,6 +10881,10 @@ class $ActiveTimersTable extends ActiveTimers
         DriftSqlType.int,
         data['${effectivePrefix}accumulated_paused_sec'],
       )!,
+      phase: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}phase'],
+      )!,
     );
   }
 
@@ -10479,6 +10913,7 @@ class ActiveTimer extends DataClass implements Insertable<ActiveTimer> {
   final DateTime startedAt;
   final DateTime? pausedAt;
   final int accumulatedPausedSec;
+  final String phase;
   const ActiveTimer({
     required this.id,
     required this.userId,
@@ -10491,6 +10926,7 @@ class ActiveTimer extends DataClass implements Insertable<ActiveTimer> {
     required this.startedAt,
     this.pausedAt,
     required this.accumulatedPausedSec,
+    required this.phase,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -10518,6 +10954,7 @@ class ActiveTimer extends DataClass implements Insertable<ActiveTimer> {
       );
     }
     map['accumulated_paused_sec'] = Variable<int>(accumulatedPausedSec);
+    map['phase'] = Variable<String>(phase);
     return map;
   }
 
@@ -10540,6 +10977,7 @@ class ActiveTimer extends DataClass implements Insertable<ActiveTimer> {
           ? const Value.absent()
           : Value(pausedAt),
       accumulatedPausedSec: Value(accumulatedPausedSec),
+      phase: Value(phase),
     );
   }
 
@@ -10562,6 +11000,7 @@ class ActiveTimer extends DataClass implements Insertable<ActiveTimer> {
       accumulatedPausedSec: serializer.fromJson<int>(
         json['accumulatedPausedSec'],
       ),
+      phase: serializer.fromJson<String>(json['phase']),
     );
   }
   @override
@@ -10579,6 +11018,7 @@ class ActiveTimer extends DataClass implements Insertable<ActiveTimer> {
       'startedAt': serializer.toJson<DateTime>(startedAt),
       'pausedAt': serializer.toJson<DateTime?>(pausedAt),
       'accumulatedPausedSec': serializer.toJson<int>(accumulatedPausedSec),
+      'phase': serializer.toJson<String>(phase),
     };
   }
 
@@ -10594,6 +11034,7 @@ class ActiveTimer extends DataClass implements Insertable<ActiveTimer> {
     DateTime? startedAt,
     Value<DateTime?> pausedAt = const Value.absent(),
     int? accumulatedPausedSec,
+    String? phase,
   }) => ActiveTimer(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -10606,6 +11047,7 @@ class ActiveTimer extends DataClass implements Insertable<ActiveTimer> {
     startedAt: startedAt ?? this.startedAt,
     pausedAt: pausedAt.present ? pausedAt.value : this.pausedAt,
     accumulatedPausedSec: accumulatedPausedSec ?? this.accumulatedPausedSec,
+    phase: phase ?? this.phase,
   );
   ActiveTimer copyWithCompanion(ActiveTimersCompanion data) {
     return ActiveTimer(
@@ -10626,6 +11068,7 @@ class ActiveTimer extends DataClass implements Insertable<ActiveTimer> {
       accumulatedPausedSec: data.accumulatedPausedSec.present
           ? data.accumulatedPausedSec.value
           : this.accumulatedPausedSec,
+      phase: data.phase.present ? data.phase.value : this.phase,
     );
   }
 
@@ -10642,7 +11085,8 @@ class ActiveTimer extends DataClass implements Insertable<ActiveTimer> {
           ..write('plannedDurationSec: $plannedDurationSec, ')
           ..write('startedAt: $startedAt, ')
           ..write('pausedAt: $pausedAt, ')
-          ..write('accumulatedPausedSec: $accumulatedPausedSec')
+          ..write('accumulatedPausedSec: $accumulatedPausedSec, ')
+          ..write('phase: $phase')
           ..write(')'))
         .toString();
   }
@@ -10660,6 +11104,7 @@ class ActiveTimer extends DataClass implements Insertable<ActiveTimer> {
     startedAt,
     pausedAt,
     accumulatedPausedSec,
+    phase,
   );
   @override
   bool operator ==(Object other) =>
@@ -10675,7 +11120,8 @@ class ActiveTimer extends DataClass implements Insertable<ActiveTimer> {
           other.plannedDurationSec == this.plannedDurationSec &&
           other.startedAt == this.startedAt &&
           other.pausedAt == this.pausedAt &&
-          other.accumulatedPausedSec == this.accumulatedPausedSec);
+          other.accumulatedPausedSec == this.accumulatedPausedSec &&
+          other.phase == this.phase);
 }
 
 class ActiveTimersCompanion extends UpdateCompanion<ActiveTimer> {
@@ -10690,6 +11136,7 @@ class ActiveTimersCompanion extends UpdateCompanion<ActiveTimer> {
   final Value<DateTime> startedAt;
   final Value<DateTime?> pausedAt;
   final Value<int> accumulatedPausedSec;
+  final Value<String> phase;
   final Value<int> rowid;
   const ActiveTimersCompanion({
     this.id = const Value.absent(),
@@ -10703,6 +11150,7 @@ class ActiveTimersCompanion extends UpdateCompanion<ActiveTimer> {
     this.startedAt = const Value.absent(),
     this.pausedAt = const Value.absent(),
     this.accumulatedPausedSec = const Value.absent(),
+    this.phase = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ActiveTimersCompanion.insert({
@@ -10717,6 +11165,7 @@ class ActiveTimersCompanion extends UpdateCompanion<ActiveTimer> {
     required DateTime startedAt,
     this.pausedAt = const Value.absent(),
     this.accumulatedPausedSec = const Value.absent(),
+    this.phase = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : userId = Value(userId),
        sessionId = Value(sessionId),
@@ -10734,6 +11183,7 @@ class ActiveTimersCompanion extends UpdateCompanion<ActiveTimer> {
     Expression<String>? startedAt,
     Expression<String>? pausedAt,
     Expression<int>? accumulatedPausedSec,
+    Expression<String>? phase,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -10750,6 +11200,7 @@ class ActiveTimersCompanion extends UpdateCompanion<ActiveTimer> {
       if (pausedAt != null) 'paused_at': pausedAt,
       if (accumulatedPausedSec != null)
         'accumulated_paused_sec': accumulatedPausedSec,
+      if (phase != null) 'phase': phase,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -10766,6 +11217,7 @@ class ActiveTimersCompanion extends UpdateCompanion<ActiveTimer> {
     Value<DateTime>? startedAt,
     Value<DateTime?>? pausedAt,
     Value<int>? accumulatedPausedSec,
+    Value<String>? phase,
     Value<int>? rowid,
   }) {
     return ActiveTimersCompanion(
@@ -10780,6 +11232,7 @@ class ActiveTimersCompanion extends UpdateCompanion<ActiveTimer> {
       startedAt: startedAt ?? this.startedAt,
       pausedAt: pausedAt ?? this.pausedAt,
       accumulatedPausedSec: accumulatedPausedSec ?? this.accumulatedPausedSec,
+      phase: phase ?? this.phase,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -10824,6 +11277,9 @@ class ActiveTimersCompanion extends UpdateCompanion<ActiveTimer> {
     if (accumulatedPausedSec.present) {
       map['accumulated_paused_sec'] = Variable<int>(accumulatedPausedSec.value);
     }
+    if (phase.present) {
+      map['phase'] = Variable<String>(phase.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -10844,6 +11300,820 @@ class ActiveTimersCompanion extends UpdateCompanion<ActiveTimer> {
           ..write('startedAt: $startedAt, ')
           ..write('pausedAt: $pausedAt, ')
           ..write('accumulatedPausedSec: $accumulatedPausedSec, ')
+          ..write('phase: $phase, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CalendarEventsTable extends CalendarEvents
+    with TableInfo<$CalendarEventsTable, CalendarEvent> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CalendarEventsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startDateMeta = const VerificationMeta(
+    'startDate',
+  );
+  @override
+  late final GeneratedColumn<String> startDate = GeneratedColumn<String>(
+    'start_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endDateMeta = const VerificationMeta(
+    'endDate',
+  );
+  @override
+  late final GeneratedColumn<String> endDate = GeneratedColumn<String>(
+    'end_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _startTimeMeta = const VerificationMeta(
+    'startTime',
+  );
+  @override
+  late final GeneratedColumn<String> startTime = GeneratedColumn<String>(
+    'start_time',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endTimeMeta = const VerificationMeta(
+    'endTime',
+  );
+  @override
+  late final GeneratedColumn<String> endTime = GeneratedColumn<String>(
+    'end_time',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<List<int>?, String> daysOfWeek =
+      GeneratedColumn<String>(
+        'days_of_week',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<List<int>?>($CalendarEventsTable.$converterdaysOfWeekn);
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, String> createdAt =
+      GeneratedColumn<String>(
+        'created_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($CalendarEventsTable.$convertercreatedAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, String> updatedAt =
+      GeneratedColumn<String>(
+        'updated_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($CalendarEventsTable.$converterupdatedAt);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, String>
+  serverUpdatedAt = GeneratedColumn<String>(
+    'server_updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  ).withConverter<DateTime?>($CalendarEventsTable.$converterserverUpdatedAtn);
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, String> deletedAt =
+      GeneratedColumn<String>(
+        'deleted_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($CalendarEventsTable.$converterdeletedAtn);
+  static const VerificationMeta _isSyncedMeta = const VerificationMeta(
+    'isSynced',
+  );
+  @override
+  late final GeneratedColumn<bool> isSynced = GeneratedColumn<bool>(
+    'is_synced',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_synced" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    userId,
+    title,
+    startDate,
+    endDate,
+    startTime,
+    endTime,
+    daysOfWeek,
+    note,
+    createdAt,
+    updatedAt,
+    serverUpdatedAt,
+    deletedAt,
+    isSynced,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'calendar_events';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CalendarEvent> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('start_date')) {
+      context.handle(
+        _startDateMeta,
+        startDate.isAcceptableOrUnknown(data['start_date']!, _startDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startDateMeta);
+    }
+    if (data.containsKey('end_date')) {
+      context.handle(
+        _endDateMeta,
+        endDate.isAcceptableOrUnknown(data['end_date']!, _endDateMeta),
+      );
+    }
+    if (data.containsKey('start_time')) {
+      context.handle(
+        _startTimeMeta,
+        startTime.isAcceptableOrUnknown(data['start_time']!, _startTimeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startTimeMeta);
+    }
+    if (data.containsKey('end_time')) {
+      context.handle(
+        _endTimeMeta,
+        endTime.isAcceptableOrUnknown(data['end_time']!, _endTimeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_endTimeMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('is_synced')) {
+      context.handle(
+        _isSyncedMeta,
+        isSynced.isAcceptableOrUnknown(data['is_synced']!, _isSyncedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CalendarEvent map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CalendarEvent(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      startDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}start_date'],
+      )!,
+      endDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}end_date'],
+      ),
+      startTime: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}start_time'],
+      )!,
+      endTime: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}end_time'],
+      )!,
+      daysOfWeek: $CalendarEventsTable.$converterdaysOfWeekn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}days_of_week'],
+        ),
+      ),
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      ),
+      createdAt: $CalendarEventsTable.$convertercreatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}created_at'],
+        )!,
+      ),
+      updatedAt: $CalendarEventsTable.$converterupdatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}updated_at'],
+        )!,
+      ),
+      serverUpdatedAt: $CalendarEventsTable.$converterserverUpdatedAtn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}server_updated_at'],
+        ),
+      ),
+      deletedAt: $CalendarEventsTable.$converterdeletedAtn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}deleted_at'],
+        ),
+      ),
+      isSynced: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_synced'],
+      )!,
+    );
+  }
+
+  @override
+  $CalendarEventsTable createAlias(String alias) {
+    return $CalendarEventsTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<List<int>, String> $converterdaysOfWeek =
+      const IntListConverter();
+  static TypeConverter<List<int>?, String?> $converterdaysOfWeekn =
+      NullAwareTypeConverter.wrap($converterdaysOfWeek);
+  static TypeConverter<DateTime, String> $convertercreatedAt =
+      const UtcDateTimeConverter();
+  static TypeConverter<DateTime, String> $converterupdatedAt =
+      const UtcDateTimeConverter();
+  static TypeConverter<DateTime, String> $converterserverUpdatedAt =
+      const UtcDateTimeConverter();
+  static TypeConverter<DateTime?, String?> $converterserverUpdatedAtn =
+      NullAwareTypeConverter.wrap($converterserverUpdatedAt);
+  static TypeConverter<DateTime, String> $converterdeletedAt =
+      const UtcDateTimeConverter();
+  static TypeConverter<DateTime?, String?> $converterdeletedAtn =
+      NullAwareTypeConverter.wrap($converterdeletedAt);
+}
+
+class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
+  final String id;
+  final String userId;
+  final String title;
+  final String startDate;
+  final String? endDate;
+  final String startTime;
+  final String endTime;
+  final List<int>? daysOfWeek;
+  final String? note;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final DateTime? serverUpdatedAt;
+  final DateTime? deletedAt;
+  final bool isSynced;
+  const CalendarEvent({
+    required this.id,
+    required this.userId,
+    required this.title,
+    required this.startDate,
+    this.endDate,
+    required this.startTime,
+    required this.endTime,
+    this.daysOfWeek,
+    this.note,
+    required this.createdAt,
+    required this.updatedAt,
+    this.serverUpdatedAt,
+    this.deletedAt,
+    required this.isSynced,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['user_id'] = Variable<String>(userId);
+    map['title'] = Variable<String>(title);
+    map['start_date'] = Variable<String>(startDate);
+    if (!nullToAbsent || endDate != null) {
+      map['end_date'] = Variable<String>(endDate);
+    }
+    map['start_time'] = Variable<String>(startTime);
+    map['end_time'] = Variable<String>(endTime);
+    if (!nullToAbsent || daysOfWeek != null) {
+      map['days_of_week'] = Variable<String>(
+        $CalendarEventsTable.$converterdaysOfWeekn.toSql(daysOfWeek),
+      );
+    }
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
+    }
+    {
+      map['created_at'] = Variable<String>(
+        $CalendarEventsTable.$convertercreatedAt.toSql(createdAt),
+      );
+    }
+    {
+      map['updated_at'] = Variable<String>(
+        $CalendarEventsTable.$converterupdatedAt.toSql(updatedAt),
+      );
+    }
+    if (!nullToAbsent || serverUpdatedAt != null) {
+      map['server_updated_at'] = Variable<String>(
+        $CalendarEventsTable.$converterserverUpdatedAtn.toSql(serverUpdatedAt),
+      );
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<String>(
+        $CalendarEventsTable.$converterdeletedAtn.toSql(deletedAt),
+      );
+    }
+    map['is_synced'] = Variable<bool>(isSynced);
+    return map;
+  }
+
+  CalendarEventsCompanion toCompanion(bool nullToAbsent) {
+    return CalendarEventsCompanion(
+      id: Value(id),
+      userId: Value(userId),
+      title: Value(title),
+      startDate: Value(startDate),
+      endDate: endDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endDate),
+      startTime: Value(startTime),
+      endTime: Value(endTime),
+      daysOfWeek: daysOfWeek == null && nullToAbsent
+          ? const Value.absent()
+          : Value(daysOfWeek),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      serverUpdatedAt: serverUpdatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(serverUpdatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+      isSynced: Value(isSynced),
+    );
+  }
+
+  factory CalendarEvent.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CalendarEvent(
+      id: serializer.fromJson<String>(json['id']),
+      userId: serializer.fromJson<String>(json['userId']),
+      title: serializer.fromJson<String>(json['title']),
+      startDate: serializer.fromJson<String>(json['startDate']),
+      endDate: serializer.fromJson<String?>(json['endDate']),
+      startTime: serializer.fromJson<String>(json['startTime']),
+      endTime: serializer.fromJson<String>(json['endTime']),
+      daysOfWeek: serializer.fromJson<List<int>?>(json['daysOfWeek']),
+      note: serializer.fromJson<String?>(json['note']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      serverUpdatedAt: serializer.fromJson<DateTime?>(json['serverUpdatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+      isSynced: serializer.fromJson<bool>(json['isSynced']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'userId': serializer.toJson<String>(userId),
+      'title': serializer.toJson<String>(title),
+      'startDate': serializer.toJson<String>(startDate),
+      'endDate': serializer.toJson<String?>(endDate),
+      'startTime': serializer.toJson<String>(startTime),
+      'endTime': serializer.toJson<String>(endTime),
+      'daysOfWeek': serializer.toJson<List<int>?>(daysOfWeek),
+      'note': serializer.toJson<String?>(note),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'serverUpdatedAt': serializer.toJson<DateTime?>(serverUpdatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+      'isSynced': serializer.toJson<bool>(isSynced),
+    };
+  }
+
+  CalendarEvent copyWith({
+    String? id,
+    String? userId,
+    String? title,
+    String? startDate,
+    Value<String?> endDate = const Value.absent(),
+    String? startTime,
+    String? endTime,
+    Value<List<int>?> daysOfWeek = const Value.absent(),
+    Value<String?> note = const Value.absent(),
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    Value<DateTime?> serverUpdatedAt = const Value.absent(),
+    Value<DateTime?> deletedAt = const Value.absent(),
+    bool? isSynced,
+  }) => CalendarEvent(
+    id: id ?? this.id,
+    userId: userId ?? this.userId,
+    title: title ?? this.title,
+    startDate: startDate ?? this.startDate,
+    endDate: endDate.present ? endDate.value : this.endDate,
+    startTime: startTime ?? this.startTime,
+    endTime: endTime ?? this.endTime,
+    daysOfWeek: daysOfWeek.present ? daysOfWeek.value : this.daysOfWeek,
+    note: note.present ? note.value : this.note,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    serverUpdatedAt: serverUpdatedAt.present
+        ? serverUpdatedAt.value
+        : this.serverUpdatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    isSynced: isSynced ?? this.isSynced,
+  );
+  CalendarEvent copyWithCompanion(CalendarEventsCompanion data) {
+    return CalendarEvent(
+      id: data.id.present ? data.id.value : this.id,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      title: data.title.present ? data.title.value : this.title,
+      startDate: data.startDate.present ? data.startDate.value : this.startDate,
+      endDate: data.endDate.present ? data.endDate.value : this.endDate,
+      startTime: data.startTime.present ? data.startTime.value : this.startTime,
+      endTime: data.endTime.present ? data.endTime.value : this.endTime,
+      daysOfWeek: data.daysOfWeek.present
+          ? data.daysOfWeek.value
+          : this.daysOfWeek,
+      note: data.note.present ? data.note.value : this.note,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      serverUpdatedAt: data.serverUpdatedAt.present
+          ? data.serverUpdatedAt.value
+          : this.serverUpdatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CalendarEvent(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('title: $title, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate, ')
+          ..write('startTime: $startTime, ')
+          ..write('endTime: $endTime, ')
+          ..write('daysOfWeek: $daysOfWeek, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('serverUpdatedAt: $serverUpdatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('isSynced: $isSynced')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    userId,
+    title,
+    startDate,
+    endDate,
+    startTime,
+    endTime,
+    daysOfWeek,
+    note,
+    createdAt,
+    updatedAt,
+    serverUpdatedAt,
+    deletedAt,
+    isSynced,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CalendarEvent &&
+          other.id == this.id &&
+          other.userId == this.userId &&
+          other.title == this.title &&
+          other.startDate == this.startDate &&
+          other.endDate == this.endDate &&
+          other.startTime == this.startTime &&
+          other.endTime == this.endTime &&
+          other.daysOfWeek == this.daysOfWeek &&
+          other.note == this.note &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.serverUpdatedAt == this.serverUpdatedAt &&
+          other.deletedAt == this.deletedAt &&
+          other.isSynced == this.isSynced);
+}
+
+class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
+  final Value<String> id;
+  final Value<String> userId;
+  final Value<String> title;
+  final Value<String> startDate;
+  final Value<String?> endDate;
+  final Value<String> startTime;
+  final Value<String> endTime;
+  final Value<List<int>?> daysOfWeek;
+  final Value<String?> note;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> serverUpdatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<bool> isSynced;
+  final Value<int> rowid;
+  const CalendarEventsCompanion({
+    this.id = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.endDate = const Value.absent(),
+    this.startTime = const Value.absent(),
+    this.endTime = const Value.absent(),
+    this.daysOfWeek = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.serverUpdatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.isSynced = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CalendarEventsCompanion.insert({
+    required String id,
+    required String userId,
+    required String title,
+    required String startDate,
+    this.endDate = const Value.absent(),
+    required String startTime,
+    required String endTime,
+    this.daysOfWeek = const Value.absent(),
+    this.note = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.serverUpdatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.isSynced = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       userId = Value(userId),
+       title = Value(title),
+       startDate = Value(startDate),
+       startTime = Value(startTime),
+       endTime = Value(endTime),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<CalendarEvent> custom({
+    Expression<String>? id,
+    Expression<String>? userId,
+    Expression<String>? title,
+    Expression<String>? startDate,
+    Expression<String>? endDate,
+    Expression<String>? startTime,
+    Expression<String>? endTime,
+    Expression<String>? daysOfWeek,
+    Expression<String>? note,
+    Expression<String>? createdAt,
+    Expression<String>? updatedAt,
+    Expression<String>? serverUpdatedAt,
+    Expression<String>? deletedAt,
+    Expression<bool>? isSynced,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (userId != null) 'user_id': userId,
+      if (title != null) 'title': title,
+      if (startDate != null) 'start_date': startDate,
+      if (endDate != null) 'end_date': endDate,
+      if (startTime != null) 'start_time': startTime,
+      if (endTime != null) 'end_time': endTime,
+      if (daysOfWeek != null) 'days_of_week': daysOfWeek,
+      if (note != null) 'note': note,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (serverUpdatedAt != null) 'server_updated_at': serverUpdatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (isSynced != null) 'is_synced': isSynced,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CalendarEventsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? userId,
+    Value<String>? title,
+    Value<String>? startDate,
+    Value<String?>? endDate,
+    Value<String>? startTime,
+    Value<String>? endTime,
+    Value<List<int>?>? daysOfWeek,
+    Value<String?>? note,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? serverUpdatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<bool>? isSynced,
+    Value<int>? rowid,
+  }) {
+    return CalendarEventsCompanion(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      title: title ?? this.title,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
+      startTime: startTime ?? this.startTime,
+      endTime: endTime ?? this.endTime,
+      daysOfWeek: daysOfWeek ?? this.daysOfWeek,
+      note: note ?? this.note,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      serverUpdatedAt: serverUpdatedAt ?? this.serverUpdatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      isSynced: isSynced ?? this.isSynced,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (startDate.present) {
+      map['start_date'] = Variable<String>(startDate.value);
+    }
+    if (endDate.present) {
+      map['end_date'] = Variable<String>(endDate.value);
+    }
+    if (startTime.present) {
+      map['start_time'] = Variable<String>(startTime.value);
+    }
+    if (endTime.present) {
+      map['end_time'] = Variable<String>(endTime.value);
+    }
+    if (daysOfWeek.present) {
+      map['days_of_week'] = Variable<String>(
+        $CalendarEventsTable.$converterdaysOfWeekn.toSql(daysOfWeek.value),
+      );
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(
+        $CalendarEventsTable.$convertercreatedAt.toSql(createdAt.value),
+      );
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<String>(
+        $CalendarEventsTable.$converterupdatedAt.toSql(updatedAt.value),
+      );
+    }
+    if (serverUpdatedAt.present) {
+      map['server_updated_at'] = Variable<String>(
+        $CalendarEventsTable.$converterserverUpdatedAtn.toSql(
+          serverUpdatedAt.value,
+        ),
+      );
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<String>(
+        $CalendarEventsTable.$converterdeletedAtn.toSql(deletedAt.value),
+      );
+    }
+    if (isSynced.present) {
+      map['is_synced'] = Variable<bool>(isSynced.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CalendarEventsCompanion(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('title: $title, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate, ')
+          ..write('startTime: $startTime, ')
+          ..write('endTime: $endTime, ')
+          ..write('daysOfWeek: $daysOfWeek, ')
+          ..write('note: $note, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('serverUpdatedAt: $serverUpdatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('isSynced: $isSynced, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -10870,6 +12140,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $BlockedAppsTable blockedApps = $BlockedAppsTable(this);
   late final $DailyStatsTable dailyStats = $DailyStatsTable(this);
   late final $ActiveTimersTable activeTimers = $ActiveTimersTable(this);
+  late final $CalendarEventsTable calendarEvents = $CalendarEventsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -10889,5 +12160,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     blockedApps,
     dailyStats,
     activeTimers,
+    calendarEvents,
   ];
 }

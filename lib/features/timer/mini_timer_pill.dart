@@ -26,6 +26,7 @@ class MiniTimerWidget extends ConsumerWidget {
             hasActiveSession: s.hasActiveSession,
             status: s.status,
             mode: s.mode,
+            phase: s.phase,
             displaySeconds: s.displaySeconds,
             progress: s.progress,
           )),
@@ -37,10 +38,15 @@ class MiniTimerWidget extends ConsumerWidget {
     final tokens = theme.extension<AppDesignTokens>()!;
     final isPaused = timer.status == TimerStatus.paused;
     final isFinished = timer.status == TimerStatus.finished;
+    final isBreak = timer.phase != TimerSessionPhase.focus;
 
     final accent = isFinished
         ? tokens.successColor
-        : (isPaused ? tokens.warningAmberColor : theme.colorScheme.primary);
+        : (isPaused
+            ? tokens.warningAmberColor
+            : (isBreak
+                ? theme.colorScheme.secondary
+                : theme.colorScheme.primary));
 
     final clockText = timer.mode == TimerMode.countdown
         ? '${(timer.displaySeconds / 60).ceil()}'

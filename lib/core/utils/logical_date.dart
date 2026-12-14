@@ -3,6 +3,8 @@
 /// Dates are computed using the user's `day_cutoff_hour` once at record
 /// creation and stored as plain `YYYY-MM-DD` strings without timezone shifts.
 abstract final class LogicalDate {
+  static const int maxBackfillSpanDays = 3650;
+
   /// Computes the logical `YYYY-MM-DD` date for [localInstant] given
   /// [dayCutoffHour] (0..23).
   static String computeLogicalDate(
@@ -11,8 +13,8 @@ abstract final class LogicalDate {
   ) {
     final local = localInstant.isUtc ? localInstant.toLocal() : localInstant;
     final effective = local.hour < dayCutoffHour
-        ? local.subtract(const Duration(days: 1))
-        : local;
+        ? DateTime(local.year, local.month, local.day - 1)
+        : DateTime(local.year, local.month, local.day);
     return formatYmd(effective);
   }
 
@@ -53,13 +55,28 @@ abstract final class LogicalDate {
   /// ISO weekday `1` (Monday) .. `7` (Sunday) for [ymd].
   static int isoWeekday(String ymd) => parseYmdUtc(ymd).weekday;
 
+  /// Computes the week-start `YYYY-MM-DD` containing [ymd] for ISO [weekStartDay]
+  /// (`1` = Monday .. `6` = Saturday .. `7` = Sunday).
+  static String weekStartFor(String ymd, {int weekStartDay = 6}) {
+    final wd = isoWeekday(ymd);
+    final delta = (wd - weekStartDay + 7) % 7;
+    return addDays(ymd, -delta);
+  }
+
+  /// Returns all 7 ordered `YYYY-MM-DD` dates for the week containing [ymd].
+  static List<String> weekDatesFor(String ymd, {int weekStartDay = 6}) {
+    final start = weekStartFor(ymd, weekStartDay: weekStartDay);
+    return [for (var i = 0; i < 7; i++) addDays(start, i)];
+  }
+
   /// Generates exclusive-end or inclusive list of missed dates strictly between
   /// [fromYmd] and [toYmd], i.e., `(fromYmd, toYmd)`.
   static List<String> datesBetweenExclusive(String fromYmd, String toYmd) {
     final diff = daysBetween(fromYmd, toYmd);
     if (diff <= 1) return const [];
+    final bounded = diff > maxBackfillSpanDays ? maxBackfillSpanDays : diff;
     return [
-      for (var i = 1; i < diff; i++) addDays(fromYmd, i),
+      for (var i = 1; i < bounded; i++) addDays(fromYmd, i),
     ];
   }
 }

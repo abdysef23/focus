@@ -4,6 +4,20 @@ import 'package:material_ui/material_ui.dart';
 abstract final class NotesHelper {
   static const int maxNotesLength = 20000;
 
+  /// Clamps [text] to at most [maxLen] code units without splitting UTF-16
+  /// surrogate pairs (e.g. trailing emojis).
+  static String safeClamp(String text, [int maxLen = maxNotesLength]) {
+    if (text.length <= maxLen) return text;
+    var end = maxLen;
+    if (end > 0) {
+      final lastUnit = text.codeUnitAt(end - 1);
+      if (lastUnit >= 0xD800 && lastUnit <= 0xDBFF) {
+        end -= 1;
+      }
+    }
+    return text.substring(0, end);
+  }
+
   static final RegExp _tagRegex = RegExp(
     r'#([\p{L}\p{M}\p{N}_]+)',
     unicode: true,
@@ -86,8 +100,7 @@ abstract final class NotesHelper {
     final combined = currentNotes.trim().isEmpty
         ? formattedLine
         : '${currentNotes.trimRight()}\n$formattedLine';
-    if (combined.length <= maxNotesLength) return combined;
-    return combined.substring(0, maxNotesLength);
+    return safeClamp(combined);
   }
 
   /// Applies automatic numbering when the user presses Enter in a single-line

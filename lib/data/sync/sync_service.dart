@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart';
@@ -83,24 +84,14 @@ class SyncStatusState {
 abstract interface class RemoteSyncGateway {
   Future<int?> fetchServerSchemaVersion();
 
-  Future<List<Map<String, dynamic>>> pullDelta({
-    required String table,
-    required String columns,
-    required String userId,
-    required String? cursorIso,
-    String? cursorId,
-    required int limit,
+  Future<Map<String, dynamic>> syncPushBatch({
+    required int clientSchemaVersion,
+    required Map<String, List<Map<String, dynamic>>> payload,
   });
 
-  Future<void> upsertBatch({
-    required String table,
-    required List<Map<String, dynamic>> rows,
-  });
-
-  Future<void> deleteOldTombstones({
-    required String table,
-    required String userId,
-    required String cutoffIso,
+  Future<Map<String, dynamic>> syncPullDelta({
+    required int clientSchemaVersion,
+    required Map<String, dynamic> cursors,
   });
 }
 
@@ -121,54 +112,54 @@ class SupabaseRemoteSyncGateway implements RemoteSyncGateway {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> pullDelta({
-    required String table,
-    required String columns,
-    required String userId,
-    required String? cursorIso,
-    String? cursorId,
-    required int limit,
+  Future<Map<String, dynamic>> syncPushBatch({
+    required int clientSchemaVersion,
+    required Map<String, List<Map<String, dynamic>>> payload,
   }) async {
-    var query = _client
-        .from(table)
-        .select(columns)
-        .eq('user_id', userId);
-    if (cursorIso != null && cursorIso.isNotEmpty) {
-      if (cursorId != null && cursorId.isNotEmpty) {
-        query = query.or(
-          'server_updated_at.gt.$cursorIso,and(server_updated_at.eq.$cursorIso,id.gt.$cursorId)',
-        );
-      } else {
-        query = query.gt('server_updated_at', cursorIso);
-      }
+    try {
+      final res = await _client.rpc<dynamic>(
+        'sync_push_batch',
+        params: {
+          'client_schema_version': clientSchemaVersion,
+          'payload': payload,
+        },
+      );
+      return Map<String, dynamic>.from(res as Map);
+    } on PostgrestException catch (err) {
+      _rethrowIfSchemaMismatch(err.message, clientSchemaVersion);
+      rethrow;
     }
-    final rows = await query
-        .order('server_updated_at', ascending: true)
-        .order('id', ascending: true)
-        .limit(limit);
-    return List<Map<String, dynamic>>.from(rows);
   }
 
   @override
-  Future<void> upsertBatch({
-    required String table,
-    required List<Map<String, dynamic>> rows,
+  Future<Map<String, dynamic>> syncPullDelta({
+    required int clientSchemaVersion,
+    required Map<String, dynamic> cursors,
   }) async {
-    if (rows.isEmpty) return;
-    await _client.from(table).upsert(rows, onConflict: 'id');
+    try {
+      final res = await _client.rpc<dynamic>(
+        'sync_pull_delta',
+        params: {
+          'client_schema_version': clientSchemaVersion,
+          'cursors': cursors,
+        },
+      );
+      return Map<String, dynamic>.from(res as Map);
+    } on PostgrestException catch (err) {
+      _rethrowIfSchemaMismatch(err.message, clientSchemaVersion);
+      rethrow;
+    }
   }
 
-  @override
-  Future<void> deleteOldTombstones({
-    required String table,
-    required String userId,
-    required String cutoffIso,
-  }) async {
-    await _client
-        .from(table)
-        .delete()
-        .eq('user_id', userId)
-        .lt('deleted_at', cutoffIso);
+  void _rethrowIfSchemaMismatch(String message, int clientVersion) {
+    if (!message.contains('SCHEMA_MISMATCH')) return;
+    final match = RegExp(r'server=(\d+)').firstMatch(message);
+    final serverVersion =
+        match != null ? int.tryParse(match.group(1)!) ?? 0 : 0;
+    throw SyncSchemaOutdatedException(
+      serverVersion: serverVersion,
+      clientVersion: clientVersion,
+    );
   }
 }
 
@@ -183,7 +174,24 @@ class SyncEngine {
   static const int pushBatchSize = 150;
   static const Duration tombstoneRetention = Duration(days: 30);
   static const Duration tombstoneCleanupInterval = Duration(hours: 24);
-  static const int supportedSchemaVersion = 2;
+  static const int supportedSchemaVersion = AppDatabase.currentSchemaVersion;
+  static const int _maxCasRetries = 2;
+
+  static const List<String> syncTableOrder = [
+    'settings',
+    'projects',
+    'recurring_tasks',
+    'tasks',
+    'daily_logs',
+    'challenges',
+    'challenge_logs',
+    'weekly_reviews',
+    'pomodoro_sessions',
+    'time_waste_entries',
+    'calendar_events',
+  ];
+
+  static final Set<String> _validSyncTables = syncTableOrder.toSet();
 
   final AppDatabase db;
   final SharedPreferences prefs;
@@ -193,10 +201,13 @@ class SyncEngine {
   SharedPreferences get _prefs => prefs;
   RemoteSyncGateway get _remote => remote;
 
-  String _cursorKey(String userId, String table) =>
+  String _cursorJsonKey(String userId, String table) =>
+      'sync_rpc_cursor_${userId}_$table';
+
+  String _legacyCursorKey(String userId, String table) =>
       'sync_cursor_${userId}_$table';
 
-  String _cursorIdKey(String userId, String table) =>
+  String _legacyCursorIdKey(String userId, String table) =>
       'sync_cursor_id_${userId}_$table';
 
   String _lastSyncKey(String userId) => 'sync_last_at_$userId';
@@ -216,7 +227,6 @@ class SyncEngine {
       SELECT
         (SELECT COUNT(*) FROM settings WHERE user_id = ? AND is_synced = 0) +
         (SELECT COUNT(*) FROM projects WHERE user_id = ? AND is_synced = 0) +
-        (SELECT COUNT(*) FROM inbox_items WHERE user_id = ? AND is_synced = 0) +
         (SELECT COUNT(*) FROM daily_logs WHERE user_id = ? AND is_synced = 0) +
         (SELECT COUNT(*) FROM recurring_tasks WHERE user_id = ? AND is_synced = 0) +
         (SELECT COUNT(*) FROM tasks WHERE user_id = ? AND is_synced = 0) +
@@ -224,7 +234,8 @@ class SyncEngine {
         (SELECT COUNT(*) FROM challenge_logs WHERE user_id = ? AND is_synced = 0) +
         (SELECT COUNT(*) FROM weekly_reviews WHERE user_id = ? AND is_synced = 0) +
         (SELECT COUNT(*) FROM pomodoro_sessions WHERE user_id = ? AND is_synced = 0) +
-        (SELECT COUNT(*) FROM time_waste_entries WHERE user_id = ? AND is_synced = 0)
+        (SELECT COUNT(*) FROM time_waste_entries WHERE user_id = ? AND is_synced = 0) +
+        (SELECT COUNT(*) FROM calendar_events WHERE user_id = ? AND is_synced = 0)
         AS cnt
       ''',
       variables: [
@@ -234,100 +245,28 @@ class SyncEngine {
     return row.read<int>('cnt');
   }
 
-  /// Runs a full Pull-then-Push delta sync cycle for [userId].
-  ///
-  /// Checks `schema_version` first, then pulls before pushing so offline local
-  /// changes merge cleanly against remote edits.
-  Future<DateTime> synchronize(String userId) async {
+  Future<void> _assertSchemaVersionMatches() async {
     final serverSchemaVersion = await _remote.fetchServerSchemaVersion();
     if (serverSchemaVersion != null &&
-        serverSchemaVersion > supportedSchemaVersion) {
+        serverSchemaVersion != supportedSchemaVersion) {
       throw SyncSchemaOutdatedException(
         serverVersion: serverSchemaVersion,
         clientVersion: supportedSchemaVersion,
       );
     }
+  }
+
+  /// Runs a full Pull-then-Push batched RPC sync cycle for [userId].
+  Future<DateTime> synchronize(String userId) async {
+    await _assertSchemaVersionMatches();
 
     final affectedDates = <String>{};
 
-    // 1. Pull delta changes using per-table server_updated_at cursors.
-    await _pullTable(
-      table: 'settings',
-      columns:
-          'id,user_id,week_start_day,day_cutoff_hour,reminder_time,morning_reminder_time,streak_threshold_default,pomodoro_focus_min,pomodoro_break_min,monthly_target_percent,short_break_min,long_break_min,long_break_interval,auto_start_pomodoro,auto_start_break,disable_breaks,ending_soon_alert_min,created_at,updated_at,server_updated_at,deleted_at',
-      userId: userId,
-      applyRow: _mergeRemoteSetting,
-    );
-    await _pullTable(
-      table: 'projects',
-      columns:
-          'id,user_id,name,color_hex,icon,sort_order,is_archived,created_at,updated_at,server_updated_at,deleted_at',
-      userId: userId,
-      applyRow: _mergeRemoteProject,
-    );
-    await _pullTable(
-      table: 'inbox_items',
-      columns:
-          'id,user_id,title,project_id,estimated_minutes,priority,note,is_archived,created_at,updated_at,server_updated_at,deleted_at',
-      userId: userId,
-      applyRow: _mergeRemoteInboxItem,
-    );
-    await _pullTable(
-      table: 'recurring_tasks',
-      columns:
-          'id,user_id,title,days_of_week,is_active,parent_recurring_id,sort_order,created_at,updated_at,server_updated_at,deleted_at',
-      userId: userId,
-      applyRow: _mergeRemoteRecurringTask,
-    );
-    await _pullTable(
-      table: 'tasks',
-      columns:
-          'id,user_id,title,date,is_completed,completed_at,parent_task_id,recurring_task_id,carried_from_task_id,sort_order,project_id,estimated_minutes,custom_pomodoro_min,priority,note,created_at,updated_at,server_updated_at,deleted_at',
-      userId: userId,
-      applyRow: (row) => _mergeRemoteTask(row, affectedDates),
-    );
-    await _pullTable(
-      table: 'daily_logs',
-      columns:
-          'id,user_id,date,productivity_score,anti_waste_score,notes_text,extracted_tags,highlight,day_type,sleep_hours,energy_level,closed_at,created_at,updated_at,server_updated_at,deleted_at',
-      userId: userId,
-      applyRow: (row) => _mergeRemoteDailyLog(row, affectedDates),
-    );
-    await _pullTable(
-      table: 'challenges',
-      columns:
-          'id,user_id,title,start_date,end_date,is_active,streak_threshold,created_at,updated_at,server_updated_at,deleted_at',
-      userId: userId,
-      applyRow: _mergeRemoteChallenge,
-    );
-    await _pullTable(
-      table: 'challenge_logs',
-      columns:
-          'id,user_id,challenge_id,date,score,low_score_reason,created_at,updated_at,server_updated_at,deleted_at',
-      userId: userId,
-      applyRow: _mergeRemoteChallengeLog,
-    );
-    await _pullTable(
-      table: 'weekly_reviews',
-      columns:
-          'id,user_id,week_start_date,next_week_adjustment,created_at,updated_at,server_updated_at,deleted_at',
-      userId: userId,
-      applyRow: _mergeRemoteWeeklyReview,
-    );
-    await _pullTable(
-      table: 'pomodoro_sessions',
-      columns:
-          'id,user_id,date,started_at,ended_at,duration_sec,kind,task_id,completed,project_id,mode,planned_duration_sec,actual_duration_sec,was_interrupted,is_manual,created_at,updated_at,server_updated_at,deleted_at',
-      userId: userId,
-      applyRow: (row) => _mergeRemotePomodoroSession(row, affectedDates),
-    );
-    await _pullTable(
-      table: 'time_waste_entries',
-      columns:
-          'id,user_id,date,reason,minutes,note,occurred_at,created_at,updated_at,server_updated_at,deleted_at',
-      userId: userId,
-      applyRow: (row) => _mergeRemoteTimeWasteEntry(row, affectedDates),
-    );
+    // 1. Batched Delta Pull via sync_pull_delta RPC (2m overlap + dedupe).
+    await _pullViaBatchRpc(userId, affectedDates);
+
+    // 2. Batched Push via sync_push_batch RPC (with CAS & rejected-row guards).
+    await _pushViaBatchRpc(userId, affectedDates);
 
     if (affectedDates.isNotEmpty) {
       final todayRepo = TodayRepository(_db, userId: userId);
@@ -336,20 +275,7 @@ class SyncEngine {
       }
     }
 
-    // 2. Push dirty local rows in FK-safe order (150 rows per batch).
-    await _pushSettings(userId);
-    await _pushProjects(userId);
-    await _pushInboxItems(userId);
-    await _pushRecurringTasks(userId);
-    await _pushTasks(userId);
-    await _pushDailyLogs(userId);
-    await _pushChallenges(userId);
-    await _pushChallengeLogs(userId);
-    await _pushWeeklyReviews(userId);
-    await _pushPomodoroSessions(userId);
-    await _pushTimeWasteEntries(userId);
-
-    // 3. Clean up tombstones older than 30 days (throttled to <= once / 24h).
+    // 3. Local-only tombstone compaction (>30d, already synced). Never deletes from server.
     await _cleanupTombstonesIfDue(userId);
 
     final syncedAt = UtcTime.now();
@@ -357,66 +283,504 @@ class SyncEngine {
     return syncedAt;
   }
 
-  /// Pushes pending dirty local rows without performing remote delta pulls
-  /// (used on app pause when `pendingCount > 0`).
+  /// Pushes pending dirty local rows via `sync_push_batch` without full pull.
   Future<DateTime> pushOnly(String userId) async {
-    final serverVersion = await _remote.fetchServerSchemaVersion();
-    if (serverVersion != null && serverVersion > supportedSchemaVersion) {
-      throw SyncSchemaOutdatedException(
-        serverVersion: serverVersion,
-        clientVersion: supportedSchemaVersion,
-      );
-    }
+    await _assertSchemaVersionMatches();
 
-    await _pushSettings(userId);
-    await _pushProjects(userId);
-    await _pushInboxItems(userId);
-    await _pushRecurringTasks(userId);
-    await _pushTasks(userId);
-    await _pushDailyLogs(userId);
-    await _pushChallenges(userId);
-    await _pushChallengeLogs(userId);
-    await _pushWeeklyReviews(userId);
-    await _pushPomodoroSessions(userId);
-    await _pushTimeWasteEntries(userId);
+    final affectedDates = <String>{};
+    await _pushViaBatchRpc(userId, affectedDates);
+
+    if (affectedDates.isNotEmpty) {
+      final todayRepo = TodayRepository(_db, userId: userId);
+      for (final d in affectedDates) {
+        await todayRepo.recomputeDailyStat(d);
+      }
+    }
 
     final syncedAt = UtcTime.now();
     await _prefs.setString(_lastSyncKey(userId), syncedAt.toIso8601String());
     return syncedAt;
   }
 
-  Future<void> _pushInBatches({
-    required String table,
-    required List<Map<String, dynamic>> payloads,
-  }) async {
-    for (var i = 0; i < payloads.length; i += pushBatchSize) {
-      final chunk = payloads.sublist(
-        i,
-        math.min(i + pushBatchSize, payloads.length),
+  Map<String, dynamic> _loadStoredCursors(String userId) {
+    final cursors = <String, dynamic>{};
+    for (final table in syncTableOrder) {
+      final rawJson = _prefs.getString(_cursorJsonKey(userId, table));
+      if (rawJson != null && rawJson.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(rawJson);
+          if (decoded is Map) {
+            cursors[table] = Map<String, dynamic>.from(decoded);
+            continue;
+          }
+        } catch (_) {}
+      }
+      final legacyTs = _prefs.getString(_legacyCursorKey(userId, table));
+      if (legacyTs != null && legacyTs.isNotEmpty) {
+        final legacyId = _prefs.getString(_legacyCursorIdKey(userId, table));
+        cursors[table] = {
+          'ts': legacyTs,
+          if (legacyId != null && legacyId.isNotEmpty) 'id': legacyId,
+        };
+      }
+    }
+    return cursors;
+  }
+
+  Future<void> _pullViaBatchRpc(
+    String userId,
+    Set<String> affectedDates,
+  ) async {
+    final persistedCursors = _loadStoredCursors(userId);
+    var requestCursors = <String, dynamic>{
+      for (final e in persistedCursors.entries)
+        e.key: e.value is Map
+            ? {
+                ...Map<String, dynamic>.from(e.value as Map),
+                'strict_keyset': false,
+              }
+            : e.value,
+    };
+
+    while (true) {
+      final response = await _remote.syncPullDelta(
+        clientSchemaVersion: supportedSchemaVersion,
+        cursors: requestCursors,
       );
-      await _remote.upsertBatch(table: table, rows: chunk);
-      // Guard against mid-flight edits: only mark is_synced = 1 when the row's
-      // updated_at still matches the exact payload timestamp we uploaded.
+
+      final rowsMap =
+          Map<String, dynamic>.from(response['rows'] as Map? ?? const {});
+      final hasMoreMap =
+          Map<String, dynamic>.from(response['has_more'] as Map? ?? const {});
+      final nextCursorsRaw = Map<String, dynamic>.from(
+        response['next_cursors'] as Map? ?? const {},
+      );
+
+      var appliedCount = 0;
       await _db.transaction(() async {
-        for (final row in chunk) {
-          await _db.customStatement(
-            'UPDATE $table SET is_synced = 1 WHERE id = ? AND updated_at = ?',
-            [row['id'], row['updated_at']],
-          );
+        for (final table in syncTableOrder) {
+          final rawList = rowsMap[table] as List<dynamic>? ?? const [];
+          if (rawList.isEmpty) continue;
+          final rows = [
+            for (final item in rawList) Map<String, dynamic>.from(item as Map),
+          ];
+          appliedCount += rows.length;
+          await _applyPulledRowsForTable(userId, table, rows, affectedDates);
         }
       });
+
+      // Persist clean (non-strict) cursors atomically ONLY after DB commit.
+      for (final table in syncTableOrder) {
+        final next = nextCursorsRaw[table];
+        if (next is Map) {
+          final clean = <String, dynamic>{
+            'ts': next['ts'],
+            if (next['id'] != null) 'id': next['id'],
+          };
+          persistedCursors[table] = clean;
+          await _prefs.setString(
+            _cursorJsonKey(userId, table),
+            jsonEncode(clean),
+          );
+        }
+      }
+
+      final anyMore = syncTableOrder.any((t) => hasMoreMap[t] == true);
+      if (!anyMore || appliedCount == 0) break;
+
+      // For continuation pages inside the same cycle, advance via strict_keyset
+      // so tables never get stuck inside a dense 2-minute overlap window.
+      requestCursors = {
+        for (final table in syncTableOrder)
+          if (persistedCursors[table] is Map)
+            table: {
+              ...Map<String, dynamic>.from(persistedCursors[table] as Map),
+              'strict_keyset': true,
+            },
+      };
     }
   }
 
-  Future<void> _pushSettings(String userId) async {
-    final dirty = await (_db.select(_db.settings)
+  Future<void> _applyRowWithSavepoint({
+    required String table,
+    required String userId,
+    required Map<String, dynamic> row,
+    required Future<void> Function() action,
+  }) async {
+    await _db.customStatement('SAVEPOINT sp_sync_row;');
+    try {
+      await action();
+      await _db.customStatement('RELEASE SAVEPOINT sp_sync_row;');
+    } catch (err) {
+      await _db.customStatement('ROLLBACK TO SAVEPOINT sp_sync_row;');
+      await _db.customStatement('RELEASE SAVEPOINT sp_sync_row;');
+      final qKey = 'sync_quarantine_$userId';
+      final existingRaw = _prefs.getString(qKey);
+      final list = <dynamic>[];
+      if (existingRaw != null && existingRaw.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(existingRaw);
+          if (decoded is List) {
+            list.addAll(decoded);
+          }
+        } catch (_) {}
+      }
+      list.add({
+        'table': table,
+        'id': row['id'],
+        'error': err.toString(),
+        'quarantined_at': UtcTime.toIso(UtcTime.now()),
+      });
+      if (list.length > 50) {
+        list.removeRange(0, list.length - 50);
+      }
+      await _prefs.setString(qKey, jsonEncode(list));
+    }
+  }
+
+  Future<void> _applyPulledRowsForTable(
+    String userId,
+    String table,
+    List<Map<String, dynamic>> rows,
+    Set<String> affectedDates,
+  ) async {
+    switch (table) {
+      case 'settings':
+        for (final r in rows) {
+          await _applyRowWithSavepoint(
+            table: table,
+            userId: userId,
+            row: r,
+            action: () => _mergeRemoteSetting(r),
+          );
+        }
+      case 'projects':
+        for (final r in rows) {
+          await _applyRowWithSavepoint(
+            table: table,
+            userId: userId,
+            row: r,
+            action: () => _mergeRemoteProject(r),
+          );
+        }
+      case 'recurring_tasks':
+        final ordered = [
+          ...rows.where((r) => r['parent_recurring_id'] == null),
+          ...rows.where((r) => r['parent_recurring_id'] != null),
+        ];
+        for (final r in ordered) {
+          await _applyRowWithSavepoint(
+            table: table,
+            userId: userId,
+            row: r,
+            action: () => _mergeRemoteRecurringTask(r),
+          );
+        }
+      case 'tasks':
+        final ordered = [
+          ...rows.where((r) => r['parent_task_id'] == null),
+          ...rows.where((r) => r['parent_task_id'] != null),
+        ];
+        for (final r in ordered) {
+          await _applyRowWithSavepoint(
+            table: table,
+            userId: userId,
+            row: r,
+            action: () => _mergeRemoteTask(r, affectedDates),
+          );
+        }
+      case 'daily_logs':
+        for (final r in rows) {
+          await _applyRowWithSavepoint(
+            table: table,
+            userId: userId,
+            row: r,
+            action: () => _mergeRemoteDailyLog(r, affectedDates),
+          );
+        }
+      case 'challenges':
+        for (final r in rows) {
+          await _applyRowWithSavepoint(
+            table: table,
+            userId: userId,
+            row: r,
+            action: () => _mergeRemoteChallenge(r),
+          );
+        }
+      case 'challenge_logs':
+        for (final r in rows) {
+          await _applyRowWithSavepoint(
+            table: table,
+            userId: userId,
+            row: r,
+            action: () => _mergeRemoteChallengeLog(r),
+          );
+        }
+      case 'weekly_reviews':
+        for (final r in rows) {
+          await _applyRowWithSavepoint(
+            table: table,
+            userId: userId,
+            row: r,
+            action: () => _mergeRemoteWeeklyReview(r),
+          );
+        }
+      case 'pomodoro_sessions':
+        for (final r in rows) {
+          await _applyRowWithSavepoint(
+            table: table,
+            userId: userId,
+            row: r,
+            action: () => _mergeRemotePomodoroSession(r, affectedDates),
+          );
+        }
+      case 'time_waste_entries':
+        for (final r in rows) {
+          await _applyRowWithSavepoint(
+            table: table,
+            userId: userId,
+            row: r,
+            action: () => _mergeRemoteTimeWasteEntry(r, affectedDates),
+          );
+        }
+      case 'calendar_events':
+        for (final r in rows) {
+          await _applyRowWithSavepoint(
+            table: table,
+            userId: userId,
+            row: r,
+            action: () => _mergeRemoteCalendarEvent(r),
+          );
+        }
+    }
+  }
+
+  Future<void> _pushViaBatchRpc(
+    String userId,
+    Set<String> affectedDates,
+  ) async {
+    for (var attempt = 0; attempt <= _maxCasRetries; attempt++) {
+      final flatEntries = await _collectDirtyEntries(userId);
+      if (flatEntries.isEmpty) return;
+
+      var hasConflicts = false;
+
+      for (var i = 0; i < flatEntries.length; i += pushBatchSize) {
+        final chunk = flatEntries.sublist(
+          i,
+          math.min(i + pushBatchSize, flatEntries.length),
+        );
+
+        final payload = <String, List<Map<String, dynamic>>>{};
+        final sentUpdatedByKey = <String, String>{};
+        for (final entry in chunk) {
+          payload.putIfAbsent(entry.table, () => []).add(entry.row);
+          sentUpdatedByKey['${entry.table}::${entry.row['id']}'] =
+              entry.row['updated_at'] as String;
+        }
+
+        final response = await _remote.syncPushBatch(
+          clientSchemaVersion: supportedSchemaVersion,
+          payload: payload,
+        );
+
+        final applied =
+            response['applied'] as List<dynamic>? ?? const <dynamic>[];
+        final rejected =
+            response['rejected'] as List<dynamic>? ?? const <dynamic>[];
+        final conflicts =
+            response['conflicts'] as List<dynamic>? ?? const <dynamic>[];
+
+        if (conflicts.isNotEmpty) {
+          hasConflicts = true;
+        }
+
+        await _db.transaction(() async {
+          for (final raw in applied) {
+            final item = Map<String, dynamic>.from(raw as Map);
+            final table = item['table'] as String;
+            if (!_validSyncTables.contains(table)) continue;
+            final id = item['id'] as String;
+            final updatedIso =
+                sentUpdatedByKey['$table::$id'] ?? (item['updated_at'] as String);
+            final srvRaw = item['server_updated_at'] as String?;
+            final srvIso =
+                srvRaw != null ? UtcTime.toIso(UtcTime.fromIso(srvRaw)) : null;
+            await _db.customStatement(
+              '''
+              UPDATE $table
+              SET is_synced = 1,
+                  server_updated_at = COALESCE(?, server_updated_at)
+              WHERE id = ? AND updated_at = ?
+              ''',
+              [srvIso, id, updatedIso],
+            );
+          }
+
+          for (final raw in rejected) {
+            final item = Map<String, dynamic>.from(raw as Map);
+            final table = item['table'] as String;
+            if (!_validSyncTables.contains(table)) continue;
+            final id = item['id'] as String;
+            final serverRowRaw = item['server_row'];
+            if (serverRowRaw is! Map) continue;
+
+            final sentUpdated = sentUpdatedByKey['$table::$id'];
+            final currentUpdated = await _readLocalUpdatedAtIso(table, id);
+            // Apply server authoritative row ONLY if user did not edit locally
+            // after this push batch was snapshotted.
+            if (sentUpdated != null && currentUpdated == sentUpdated) {
+              await _applyServerRowAuthoritative(
+                table,
+                Map<String, dynamic>.from(serverRowRaw),
+                affectedDates,
+              );
+            }
+          }
+
+          for (final raw in conflicts) {
+            final item = Map<String, dynamic>.from(raw as Map);
+            final table = item['table'] as String?;
+            if (table != 'daily_logs') continue;
+            final id = item['id'] as String;
+            final serverRowRaw = item['server_row'];
+            if (serverRowRaw is! Map) continue;
+            await _resolveDailyLogCasConflict(
+              id: id,
+              serverRow: Map<String, dynamic>.from(serverRowRaw),
+              affectedDates: affectedDates,
+            );
+          }
+        });
+      }
+
+      if (!hasConflicts) return;
+    }
+  }
+
+  Future<String?> _readLocalUpdatedAtIso(String table, String id) async {
+    if (!_validSyncTables.contains(table)) return null;
+    final row = await _db.customSelect(
+      'SELECT updated_at FROM $table WHERE id = ? LIMIT 1',
+      variables: [Variable.withString(id)],
+    ).getSingleOrNull();
+    return row?.readNullable<String>('updated_at');
+  }
+
+  Future<void> _applyServerRowAuthoritative(
+    String table,
+    Map<String, dynamic> row,
+    Set<String> affectedDates,
+  ) async {
+    switch (table) {
+      case 'settings':
+        await _insertRemoteSetting(row);
+      case 'projects':
+        await _insertRemoteProject(row);
+      case 'recurring_tasks':
+        await _insertRemoteRecurringTask(row);
+      case 'tasks':
+        await _insertRemoteTask(row, affectedDates, null);
+      case 'daily_logs':
+        await _insertRemoteDailyLog(row, affectedDates);
+      case 'challenges':
+        await _insertRemoteChallenge(row);
+      case 'challenge_logs':
+        await _insertRemoteChallengeLog(row);
+      case 'weekly_reviews':
+        await _insertRemoteWeeklyReview(row);
+      case 'pomodoro_sessions':
+        await _insertRemotePomodoroSession(row, affectedDates);
+      case 'time_waste_entries':
+        await _insertRemoteTimeWasteEntry(row, affectedDates, null);
+      case 'calendar_events':
+        await _insertRemoteCalendarEvent(row);
+    }
+  }
+
+  Future<void> _resolveDailyLogCasConflict({
+    required String id,
+    required Map<String, dynamic> serverRow,
+    required Set<String> affectedDates,
+  }) async {
+    final local = await (_db.select(_db.dailyLogs)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (local == null) {
+      await _insertRemoteDailyLog(serverRow, affectedDates);
+      return;
+    }
+
+    affectedDates.add(local.date);
+    final remoteNotes = serverRow['notes_text'] as String? ?? '';
+    final mergedNotes = NotesMergeHelper.merge(
+      localText: local.notesText,
+      remoteText: remoteNotes,
+    );
+    final mergedTags = NotesHelper.extractAndNormalizeTags(mergedNotes);
+    final remoteUpdated = UtcTime.fromIso(serverRow['updated_at'] as String);
+    final remoteSrvUpdated =
+        UtcTime.fromIso(serverRow['server_updated_at'] as String);
+    final localWinsScalars = !local.updatedAt.isBefore(remoteUpdated);
+    final bumpUpdated = local.updatedAt.isAfter(remoteUpdated)
+        ? local.updatedAt
+        : remoteUpdated.add(const Duration(milliseconds: 1));
+
+    await (_db.update(_db.dailyLogs)..where((t) => t.id.equals(id))).write(
+      DailyLogsCompanion(
+        notesText: Value(mergedNotes),
+        extractedTags: Value(mergedTags),
+        productivityScore: localWinsScalars
+            ? Value(local.productivityScore)
+            : Value((serverRow['productivity_score'] as num?)?.toInt()),
+        antiWasteScore: localWinsScalars
+            ? Value(local.antiWasteScore)
+            : Value((serverRow['anti_waste_score'] as num?)?.toInt()),
+        highlight: localWinsScalars
+            ? Value(local.highlight)
+            : Value(serverRow['highlight'] as String?),
+        dayType: localWinsScalars
+            ? Value(local.dayType)
+            : Value(serverRow['day_type'] as String? ?? 'normal'),
+        sleepHours: localWinsScalars
+            ? Value(local.sleepHours)
+            : Value((serverRow['sleep_hours'] as num?)?.toDouble()),
+        energyLevel: localWinsScalars
+            ? Value(local.energyLevel)
+            : Value((serverRow['energy_level'] as num?)?.toInt()),
+        closedAt: localWinsScalars
+            ? Value(local.closedAt)
+            : Value(
+                serverRow['closed_at'] != null
+                    ? UtcTime.fromIso(serverRow['closed_at'] as String)
+                    : null,
+              ),
+        deletedAt: localWinsScalars
+            ? Value(local.deletedAt)
+            : Value(
+                serverRow['deleted_at'] != null
+                    ? UtcTime.fromIso(serverRow['deleted_at'] as String)
+                    : null,
+              ),
+        updatedAt: Value(bumpUpdated),
+        serverUpdatedAt: Value(remoteSrvUpdated),
+        isSynced: const Value(false),
+      ),
+    );
+  }
+
+  Future<List<({String table, Map<String, dynamic> row})>> _collectDirtyEntries(
+    String userId,
+  ) async {
+    final entries = <({String table, Map<String, dynamic> row})>[];
+
+    final dirtySettings = await (_db.select(_db.settings)
           ..where((t) => t.userId.equals(userId) & t.isSynced.equals(false)))
         .get();
-    if (dirty.isEmpty) return;
-
-    final payloads = [
-      for (final row in dirty)
-        {
+    for (final row in dirtySettings) {
+      entries.add((
+        table: 'settings',
+        row: {
           'id': row.id,
           'user_id': row.userId,
           'week_start_day': row.weekStartDay,
@@ -434,27 +798,25 @@ class SyncEngine {
           'auto_start_break': row.autoStartBreak,
           'disable_breaks': row.disableBreaks,
           'ending_soon_alert_min': row.endingSoonAlertMin,
+          'daily_focus_budget_min': row.dailyFocusBudgetMin,
+          'effective_day_hours': row.effectiveDayHours,
+          'default_task_estimate_min': row.defaultTaskEstimateMin,
+          'weekly_review_day': row.weeklyReviewDay,
           'created_at': UtcTime.toIso(row.createdAt),
           'updated_at': UtcTime.toIso(row.updatedAt),
           'deleted_at':
               row.deletedAt != null ? UtcTime.toIso(row.deletedAt!) : null,
         },
-    ];
-    await _pushInBatches(
-      table: 'settings',
-      payloads: payloads,
-    );
-  }
+      ));
+    }
 
-  Future<void> _pushProjects(String userId) async {
-    final dirty = await (_db.select(_db.projects)
+    final dirtyProjects = await (_db.select(_db.projects)
           ..where((t) => t.userId.equals(userId) & t.isSynced.equals(false)))
         .get();
-    if (dirty.isEmpty) return;
-
-    final payloads = [
-      for (final row in dirty)
-        {
+    for (final row in dirtyProjects) {
+      entries.add((
+        table: 'projects',
+        row: {
           'id': row.id,
           'user_id': row.userId,
           'name': row.name,
@@ -467,58 +829,20 @@ class SyncEngine {
           'deleted_at':
               row.deletedAt != null ? UtcTime.toIso(row.deletedAt!) : null,
         },
-    ];
-    await _pushInBatches(
-      table: 'projects',
-      payloads: payloads,
-    );
-  }
+      ));
+    }
 
-  Future<void> _pushInboxItems(String userId) async {
-    final dirty = await (_db.select(_db.inboxItems)
-          ..where((t) => t.userId.equals(userId) & t.isSynced.equals(false)))
-        .get();
-    if (dirty.isEmpty) return;
-
-    final payloads = [
-      for (final row in dirty)
-        {
-          'id': row.id,
-          'user_id': row.userId,
-          'title': row.title,
-          'project_id': row.projectId,
-          'estimated_minutes': row.estimatedMinutes,
-          'priority': row.priority,
-          'note': row.note,
-          'is_archived': row.isArchived,
-          'created_at': UtcTime.toIso(row.createdAt),
-          'updated_at': UtcTime.toIso(row.updatedAt),
-          'deleted_at':
-              row.deletedAt != null ? UtcTime.toIso(row.deletedAt!) : null,
-        },
-    ];
-    await _pushInBatches(
-      table: 'inbox_items',
-      payloads: payloads,
-    );
-  }
-
-  Future<void> _pushRecurringTasks(String userId) async {
-    final dirty = await (_db.select(_db.recurringTasks)
+    final dirtyRec = await (_db.select(_db.recurringTasks)
           ..where((t) => t.userId.equals(userId) & t.isSynced.equals(false))
           ..orderBy([(t) => OrderingTerm.asc(t.parentRecurringId)]))
         .get();
-    if (dirty.isEmpty) return;
-
-    // Ensure parents are pushed before subtasks.
-    final ordered = [
-      ...dirty.where((r) => r.parentRecurringId == null),
-      ...dirty.where((r) => r.parentRecurringId != null),
-    ];
-
-    final payloads = [
-      for (final row in ordered)
-        {
+    for (final row in [
+      ...dirtyRec.where((r) => r.parentRecurringId == null),
+      ...dirtyRec.where((r) => r.parentRecurringId != null),
+    ]) {
+      entries.add((
+        table: 'recurring_tasks',
+        row: {
           'id': row.id,
           'user_id': row.userId,
           'title': row.title,
@@ -531,37 +855,29 @@ class SyncEngine {
           'deleted_at':
               row.deletedAt != null ? UtcTime.toIso(row.deletedAt!) : null,
         },
-    ];
-    await _pushInBatches(
-      table: 'recurring_tasks',
-      payloads: payloads,
-    );
-  }
+      ));
+    }
 
-  Future<void> _pushTasks(String userId) async {
-    final dirty = await (_db.select(_db.tasks)
+    final dirtyTasks = await (_db.select(_db.tasks)
           ..where((t) => t.userId.equals(userId) & t.isSynced.equals(false))
           ..orderBy([
             (t) => OrderingTerm.asc(t.date),
             (t) => OrderingTerm.asc(t.createdAt),
           ]))
         .get();
-    if (dirty.isEmpty) return;
-
-    // Order earlier dates before later dates (carried_from_task_id FKs) and
-    // parents before subtasks within the same batch.
-    final ordered = [
-      ...dirty.where((r) => r.parentTaskId == null),
-      ...dirty.where((r) => r.parentTaskId != null),
-    ];
-
-    final payloads = [
-      for (final row in ordered)
-        {
+    for (final row in [
+      ...dirtyTasks.where((r) => r.parentTaskId == null),
+      ...dirtyTasks.where((r) => r.parentTaskId != null),
+    ]) {
+      entries.add((
+        table: 'tasks',
+        row: {
           'id': row.id,
           'user_id': row.userId,
           'title': row.title,
           'date': row.date,
+          'bucket': row.bucket,
+          'planned_week_start': row.plannedWeekStart,
           'is_completed': row.isCompleted,
           'completed_at':
               row.completedAt != null ? UtcTime.toIso(row.completedAt!) : null,
@@ -574,27 +890,23 @@ class SyncEngine {
           'custom_pomodoro_min': row.customPomodoroMin,
           'priority': row.priority,
           'note': row.note,
+          'is_top_priority': row.isTopPriority,
+          'defer_count': row.deferCount,
           'created_at': UtcTime.toIso(row.createdAt),
           'updated_at': UtcTime.toIso(row.updatedAt),
           'deleted_at':
               row.deletedAt != null ? UtcTime.toIso(row.deletedAt!) : null,
         },
-    ];
-    await _pushInBatches(
-      table: 'tasks',
-      payloads: payloads,
-    );
-  }
+      ));
+    }
 
-  Future<void> _pushDailyLogs(String userId) async {
-    final dirty = await (_db.select(_db.dailyLogs)
+    final dirtyLogs = await (_db.select(_db.dailyLogs)
           ..where((t) => t.userId.equals(userId) & t.isSynced.equals(false)))
         .get();
-    if (dirty.isEmpty) return;
-
-    final payloads = [
-      for (final row in dirty)
-        {
+    for (final row in dirtyLogs) {
+      entries.add((
+        table: 'daily_logs',
+        row: {
           'id': row.id,
           'user_id': row.userId,
           'date': row.date,
@@ -608,27 +920,24 @@ class SyncEngine {
           'energy_level': row.energyLevel,
           'closed_at':
               row.closedAt != null ? UtcTime.toIso(row.closedAt!) : null,
+          'base_server_updated_at': row.serverUpdatedAt != null
+              ? UtcTime.toIso(row.serverUpdatedAt!)
+              : null,
           'created_at': UtcTime.toIso(row.createdAt),
           'updated_at': UtcTime.toIso(row.updatedAt),
           'deleted_at':
               row.deletedAt != null ? UtcTime.toIso(row.deletedAt!) : null,
         },
-    ];
-    await _pushInBatches(
-      table: 'daily_logs',
-      payloads: payloads,
-    );
-  }
+      ));
+    }
 
-  Future<void> _pushChallenges(String userId) async {
-    final dirty = await (_db.select(_db.challenges)
+    final dirtyChallenges = await (_db.select(_db.challenges)
           ..where((t) => t.userId.equals(userId) & t.isSynced.equals(false)))
         .get();
-    if (dirty.isEmpty) return;
-
-    final payloads = [
-      for (final row in dirty)
-        {
+    for (final row in dirtyChallenges) {
+      entries.add((
+        table: 'challenges',
+        row: {
           'id': row.id,
           'user_id': row.userId,
           'title': row.title,
@@ -641,22 +950,16 @@ class SyncEngine {
           'deleted_at':
               row.deletedAt != null ? UtcTime.toIso(row.deletedAt!) : null,
         },
-    ];
-    await _pushInBatches(
-      table: 'challenges',
-      payloads: payloads,
-    );
-  }
+      ));
+    }
 
-  Future<void> _pushChallengeLogs(String userId) async {
-    final dirty = await (_db.select(_db.challengeLogs)
+    final dirtyChallengeLogs = await (_db.select(_db.challengeLogs)
           ..where((t) => t.userId.equals(userId) & t.isSynced.equals(false)))
         .get();
-    if (dirty.isEmpty) return;
-
-    final payloads = [
-      for (final row in dirty)
-        {
+    for (final row in dirtyChallengeLogs) {
+      entries.add((
+        table: 'challenge_logs',
+        row: {
           'id': row.id,
           'user_id': row.userId,
           'challenge_id': row.challengeId,
@@ -668,22 +971,16 @@ class SyncEngine {
           'deleted_at':
               row.deletedAt != null ? UtcTime.toIso(row.deletedAt!) : null,
         },
-    ];
-    await _pushInBatches(
-      table: 'challenge_logs',
-      payloads: payloads,
-    );
-  }
+      ));
+    }
 
-  Future<void> _pushWeeklyReviews(String userId) async {
-    final dirty = await (_db.select(_db.weeklyReviews)
+    final dirtyReviews = await (_db.select(_db.weeklyReviews)
           ..where((t) => t.userId.equals(userId) & t.isSynced.equals(false)))
         .get();
-    if (dirty.isEmpty) return;
-
-    final payloads = [
-      for (final row in dirty)
-        {
+    for (final row in dirtyReviews) {
+      entries.add((
+        table: 'weekly_reviews',
+        row: {
           'id': row.id,
           'user_id': row.userId,
           'week_start_date': row.weekStartDate,
@@ -693,22 +990,16 @@ class SyncEngine {
           'deleted_at':
               row.deletedAt != null ? UtcTime.toIso(row.deletedAt!) : null,
         },
-    ];
-    await _pushInBatches(
-      table: 'weekly_reviews',
-      payloads: payloads,
-    );
-  }
+      ));
+    }
 
-  Future<void> _pushPomodoroSessions(String userId) async {
-    final dirty = await (_db.select(_db.pomodoroSessions)
+    final dirtyPomodoro = await (_db.select(_db.pomodoroSessions)
           ..where((t) => t.userId.equals(userId) & t.isSynced.equals(false)))
         .get();
-    if (dirty.isEmpty) return;
-
-    final payloads = [
-      for (final row in dirty)
-        {
+    for (final row in dirtyPomodoro) {
+      entries.add((
+        table: 'pomodoro_sessions',
+        row: {
           'id': row.id,
           'user_id': row.userId,
           'date': row.date,
@@ -730,22 +1021,16 @@ class SyncEngine {
           'deleted_at':
               row.deletedAt != null ? UtcTime.toIso(row.deletedAt!) : null,
         },
-    ];
-    await _pushInBatches(
-      table: 'pomodoro_sessions',
-      payloads: payloads,
-    );
-  }
+      ));
+    }
 
-  Future<void> _pushTimeWasteEntries(String userId) async {
-    final dirty = await (_db.select(_db.timeWasteEntries)
+    final dirtyWaste = await (_db.select(_db.timeWasteEntries)
           ..where((t) => t.userId.equals(userId) & t.isSynced.equals(false)))
         .get();
-    if (dirty.isEmpty) return;
-
-    final payloads = [
-      for (final row in dirty)
-        {
+    for (final row in dirtyWaste) {
+      entries.add((
+        table: 'time_waste_entries',
+        row: {
           'id': row.id,
           'user_id': row.userId,
           'date': row.date,
@@ -758,53 +1043,34 @@ class SyncEngine {
           'deleted_at':
               row.deletedAt != null ? UtcTime.toIso(row.deletedAt!) : null,
         },
-    ];
-    await _pushInBatches(
-      table: 'time_waste_entries',
-      payloads: payloads,
-    );
-  }
-
-  Future<void> _pullTable({
-    required String table,
-    required String columns,
-    required String userId,
-    required Future<void> Function(Map<String, dynamic> row) applyRow,
-  }) async {
-    var cursorIso = _prefs.getString(_cursorKey(userId, table));
-    var cursorId = _prefs.getString(_cursorIdKey(userId, table));
-
-    while (true) {
-      final rows = await _remote.pullDelta(
-        table: table,
-        columns: columns,
-        userId: userId,
-        cursorIso: cursorIso,
-        cursorId: cursorId,
-        limit: pullPageSize,
-      );
-      if (rows.isEmpty) break;
-
-      await _db.transaction(() async {
-        for (final row in rows) {
-          await applyRow(row);
-        }
-      });
-
-      final lastRow = rows.last;
-      final lastServerUpdated = lastRow['server_updated_at'] as String?;
-      final lastId = lastRow['id'] as String?;
-      if (lastServerUpdated != null && lastServerUpdated.isNotEmpty) {
-        cursorIso = lastServerUpdated;
-        await _prefs.setString(_cursorKey(userId, table), cursorIso);
-        if (lastId != null && lastId.isNotEmpty) {
-          cursorId = lastId;
-          await _prefs.setString(_cursorIdKey(userId, table), cursorId);
-        }
-      }
-
-      if (rows.length < pullPageSize) break;
+      ));
     }
+
+    final dirtyEvents = await (_db.select(_db.calendarEvents)
+          ..where((t) => t.userId.equals(userId) & t.isSynced.equals(false)))
+        .get();
+    for (final row in dirtyEvents) {
+      entries.add((
+        table: 'calendar_events',
+        row: {
+          'id': row.id,
+          'user_id': row.userId,
+          'title': row.title,
+          'start_date': row.startDate,
+          'end_date': row.endDate,
+          'start_time': row.startTime,
+          'end_time': row.endTime,
+          'days_of_week': row.daysOfWeek,
+          'note': row.note,
+          'created_at': UtcTime.toIso(row.createdAt),
+          'updated_at': UtcTime.toIso(row.updatedAt),
+          'deleted_at':
+              row.deletedAt != null ? UtcTime.toIso(row.deletedAt!) : null,
+        },
+      ));
+    }
+
+    return entries;
   }
 
   bool _localWinsLww({
@@ -829,10 +1095,14 @@ class SyncEngine {
         )) {
       return;
     }
+    await _insertRemoteSetting(row);
+  }
 
+  Future<void> _insertRemoteSetting(Map<String, dynamic> row) async {
+    final remoteUpdated = UtcTime.fromIso(row['updated_at'] as String);
     await _db.into(_db.settings).insertOnConflictUpdate(
           SettingsCompanion.insert(
-            id: id,
+            id: row['id'] as String,
             userId: row['user_id'] as String,
             weekStartDay: Value((row['week_start_day'] as num).toInt()),
             dayCutoffHour: Value((row['day_cutoff_hour'] as num).toInt()),
@@ -856,6 +1126,21 @@ class SyncEngine {
             disableBreaks: Value(row['disable_breaks'] as bool? ?? false),
             endingSoonAlertMin:
                 Value((row['ending_soon_alert_min'] as num? ?? 1).toInt()),
+            dailyFocusBudgetMin: Value(
+              ((row['daily_focus_budget_min'] as num? ?? 300).toInt())
+                  .clamp(30, 960),
+            ),
+            effectiveDayHours: Value(
+              ((row['effective_day_hours'] as num? ?? 10).toInt())
+                  .clamp(1, 24),
+            ),
+            defaultTaskEstimateMin: Value(
+              ((row['default_task_estimate_min'] as num? ?? 0).toInt())
+                  .clamp(0, 180),
+            ),
+            weeklyReviewDay: Value(
+              ((row['weekly_review_day'] as num? ?? 5).toInt()).clamp(1, 7),
+            ),
             createdAt: UtcTime.fromIso(row['created_at'] as String),
             updatedAt: remoteUpdated,
             serverUpdatedAt: Value(
@@ -885,56 +1170,19 @@ class SyncEngine {
         )) {
       return;
     }
+    await _insertRemoteProject(row);
+  }
 
+  Future<void> _insertRemoteProject(Map<String, dynamic> row) async {
+    final remoteUpdated = UtcTime.fromIso(row['updated_at'] as String);
     await _db.into(_db.projects).insertOnConflictUpdate(
           ProjectsCompanion.insert(
-            id: id,
+            id: row['id'] as String,
             userId: row['user_id'] as String,
             name: row['name'] as String,
             colorHex: Value(row['color_hex'] as String? ?? '#1F4E43'),
             icon: Value(row['icon'] as String? ?? 'folder'),
             sortOrder: Value((row['sort_order'] as num? ?? 0).toInt()),
-            isArchived: Value(row['is_archived'] as bool? ?? false),
-            createdAt: UtcTime.fromIso(row['created_at'] as String),
-            updatedAt: remoteUpdated,
-            serverUpdatedAt: Value(
-              UtcTime.fromIso(row['server_updated_at'] as String),
-            ),
-            deletedAt: Value(
-              row['deleted_at'] != null
-                  ? UtcTime.fromIso(row['deleted_at'] as String)
-                  : null,
-            ),
-            isSynced: const Value(true),
-          ),
-        );
-  }
-
-  Future<void> _mergeRemoteInboxItem(Map<String, dynamic> row) async {
-    final id = row['id'] as String;
-    final remoteUpdated = UtcTime.fromIso(row['updated_at'] as String);
-    final local = await (_db.select(_db.inboxItems)
-          ..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
-    if (local != null &&
-        _localWinsLww(
-          localIsSynced: local.isSynced,
-          localUpdatedAt: local.updatedAt,
-          remoteUpdatedAt: remoteUpdated,
-        )) {
-      return;
-    }
-
-    await _db.into(_db.inboxItems).insertOnConflictUpdate(
-          InboxItemsCompanion.insert(
-            id: id,
-            userId: row['user_id'] as String,
-            title: row['title'] as String,
-            projectId: Value(row['project_id'] as String?),
-            estimatedMinutes:
-                Value((row['estimated_minutes'] as num? ?? 0).toInt()),
-            priority: Value((row['priority'] as num? ?? 0).toInt()),
-            note: Value(row['note'] as String?),
             isArchived: Value(row['is_archived'] as bool? ?? false),
             createdAt: UtcTime.fromIso(row['created_at'] as String),
             updatedAt: remoteUpdated,
@@ -965,14 +1213,18 @@ class SyncEngine {
         )) {
       return;
     }
+    await _insertRemoteRecurringTask(row);
+  }
 
+  Future<void> _insertRemoteRecurringTask(Map<String, dynamic> row) async {
+    final remoteUpdated = UtcTime.fromIso(row['updated_at'] as String);
     final days = (row['days_of_week'] as List<dynamic>? ?? const [])
         .map((e) => (e as num).toInt())
         .toList();
 
     await _db.into(_db.recurringTasks).insertOnConflictUpdate(
           RecurringTasksCompanion.insert(
-            id: id,
+            id: row['id'] as String,
             userId: row['user_id'] as String,
             title: row['title'] as String,
             daysOfWeek: Value(days),
@@ -999,7 +1251,6 @@ class SyncEngine {
     Set<String> affectedDates,
   ) async {
     final id = row['id'] as String;
-    final date = row['date'] as String;
     final remoteUpdated = UtcTime.fromIso(row['updated_at'] as String);
     final local = await (_db.select(_db.tasks)..where((t) => t.id.equals(id)))
         .getSingleOrNull();
@@ -1011,10 +1262,72 @@ class SyncEngine {
         )) {
       return;
     }
+    await _insertRemoteTask(row, affectedDates, local);
+  }
 
-    affectedDates.add(date);
-    if (local != null && local.date != date) {
-      affectedDates.add(local.date);
+  Future<void> _insertRemoteTask(
+    Map<String, dynamic> row,
+    Set<String> affectedDates,
+    TaskItem? existingLocal,
+  ) async {
+    final id = row['id'] as String;
+    final local = existingLocal ??
+        await (_db.select(_db.tasks)..where((t) => t.id.equals(id)))
+            .getSingleOrNull();
+    final rawDate = row['date'] as String?;
+    final rawPlannedWeekStart = row['planned_week_start'] as String?;
+    final rawBucket = row['bucket'] as String?;
+    final String bucket;
+    final String? date;
+    final String? plannedWeekStart;
+    if (rawBucket == 'scheduled' && rawDate != null) {
+      bucket = 'scheduled';
+      date = rawDate;
+      plannedWeekStart = null;
+    } else if (rawBucket == 'this_week' && rawPlannedWeekStart != null) {
+      bucket = 'this_week';
+      date = null;
+      plannedWeekStart = rawPlannedWeekStart;
+    } else if (rawBucket == 'someday') {
+      bucket = 'someday';
+      date = null;
+      plannedWeekStart = null;
+    } else if (rawBucket == 'inbox') {
+      bucket = 'inbox';
+      date = null;
+      plannedWeekStart = null;
+    } else if (rawDate != null) {
+      bucket = 'scheduled';
+      date = rawDate;
+      plannedWeekStart = null;
+    } else if (rawPlannedWeekStart != null) {
+      bucket = 'this_week';
+      date = null;
+      plannedWeekStart = rawPlannedWeekStart;
+    } else {
+      bucket = 'inbox';
+      date = null;
+      plannedWeekStart = null;
+    }
+
+    var resolvedParentId = row['parent_task_id'] as String?;
+    if (resolvedParentId == id) {
+      resolvedParentId = null;
+    } else if (resolvedParentId != null) {
+      final parentRow = await (_db.select(_db.tasks)
+            ..where((t) => t.id.equals(resolvedParentId!)))
+          .getSingleOrNull();
+      if (parentRow != null && parentRow.parentTaskId != null) {
+        resolvedParentId = null;
+      }
+    }
+    final remoteUpdated = UtcTime.fromIso(row['updated_at'] as String);
+
+    if (date != null) {
+      affectedDates.add(date);
+    }
+    if (local != null && local.date != null && local.date != date) {
+      affectedDates.add(local.date!);
     }
 
     await _db.into(_db.tasks).insertOnConflictUpdate(
@@ -1022,14 +1335,16 @@ class SyncEngine {
             id: id,
             userId: row['user_id'] as String,
             title: row['title'] as String,
-            date: date,
+            date: Value(date),
+            bucket: Value(bucket),
+            plannedWeekStart: Value(plannedWeekStart),
             isCompleted: Value(row['is_completed'] as bool? ?? false),
             completedAt: Value(
               row['completed_at'] != null
                   ? UtcTime.fromIso(row['completed_at'] as String)
                   : null,
             ),
-            parentTaskId: Value(row['parent_task_id'] as String?),
+            parentTaskId: Value(resolvedParentId),
             recurringTaskId: Value(row['recurring_task_id'] as String?),
             carriedFromTaskId: Value(row['carried_from_task_id'] as String?),
             sortOrder: Value((row['sort_order'] as num? ?? 0).toInt()),
@@ -1040,6 +1355,8 @@ class SyncEngine {
                 Value((row['custom_pomodoro_min'] as num?)?.toInt()),
             priority: Value((row['priority'] as num? ?? 0).toInt()),
             note: Value(row['note'] as String?),
+            isTopPriority: Value(row['is_top_priority'] as bool? ?? false),
+            deferCount: Value((row['defer_count'] as num? ?? 0).toInt()),
             createdAt: UtcTime.fromIso(row['created_at'] as String),
             updatedAt: remoteUpdated,
             serverUpdatedAt: Value(
@@ -1069,51 +1386,30 @@ class SyncEngine {
         .map((e) => e.toString())
         .toList();
 
-    final local = await (_db.select(_db.dailyLogs)
+    final byId = await (_db.select(_db.dailyLogs)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    final activeByDate = await (_db.select(_db.dailyLogs)
           ..where((t) =>
-              t.id.equals(id) |
-              (t.userId.equals(userId) &
-                  t.date.equals(date) &
-                  t.deletedAt.isNull())))
+              t.userId.equals(userId) &
+              t.date.equals(date) &
+              t.deletedAt.isNull())
+          ..limit(1))
         .getSingleOrNull();
 
+    if (byId != null &&
+        activeByDate != null &&
+        byId.id != activeByDate.id &&
+        byId.deletedAt != null) {
+      await (_db.delete(_db.dailyLogs)..where((t) => t.id.equals(byId.id))).go();
+    }
+    final local = activeByDate ?? byId;
+
     if (local == null) {
-      await _db.into(_db.dailyLogs).insertOnConflictUpdate(
-            DailyLogsCompanion.insert(
-              id: id,
-              userId: userId,
-              date: date,
-              productivityScore:
-                  Value((row['productivity_score'] as num?)?.toInt()),
-              antiWasteScore: Value((row['anti_waste_score'] as num?)?.toInt()),
-              notesText: Value(remoteNotes),
-              extractedTags: Value(remoteTags),
-              highlight: Value(row['highlight'] as String?),
-              dayType: Value(row['day_type'] as String? ?? 'normal'),
-              sleepHours: Value((row['sleep_hours'] as num?)?.toDouble()),
-              energyLevel: Value((row['energy_level'] as num?)?.toInt()),
-              closedAt: Value(
-                row['closed_at'] != null
-                    ? UtcTime.fromIso(row['closed_at'] as String)
-                    : null,
-              ),
-              createdAt: UtcTime.fromIso(row['created_at'] as String),
-              updatedAt: remoteUpdated,
-              serverUpdatedAt: Value(
-                UtcTime.fromIso(row['server_updated_at'] as String),
-              ),
-              deletedAt: Value(
-                row['deleted_at'] != null
-                    ? UtcTime.fromIso(row['deleted_at'] as String)
-                    : null,
-              ),
-              isSynced: const Value(true),
-            ),
-          );
+      await _insertRemoteDailyLog(row, affectedDates);
       return;
     }
 
-    // Line-level merge exception for notes_text when local has unsynced edits.
     final String finalNotes;
     final List<String> finalTags;
     final bool keepDirty;
@@ -1179,14 +1475,62 @@ class SyncEngine {
         serverUpdatedAt: Value(
           UtcTime.fromIso(row['server_updated_at'] as String),
         ),
-        deletedAt: Value(
-          row['deleted_at'] != null
-              ? UtcTime.fromIso(row['deleted_at'] as String)
-              : null,
-        ),
+        deletedAt: localWinsScalars
+            ? Value(local.deletedAt)
+            : Value(
+                row['deleted_at'] != null
+                    ? UtcTime.fromIso(row['deleted_at'] as String)
+                    : null,
+              ),
         isSynced: Value(!(keepDirty || localWinsScalars)),
       ),
     );
+  }
+
+  Future<void> _insertRemoteDailyLog(
+    Map<String, dynamic> row,
+    Set<String> affectedDates,
+  ) async {
+    final date = row['date'] as String;
+    affectedDates.add(date);
+    final remoteUpdated = UtcTime.fromIso(row['updated_at'] as String);
+    final remoteNotes = row['notes_text'] as String? ?? '';
+    final remoteTags = (row['extracted_tags'] as List<dynamic>? ?? const [])
+        .map((e) => e.toString())
+        .toList();
+
+    await _db.into(_db.dailyLogs).insertOnConflictUpdate(
+          DailyLogsCompanion.insert(
+            id: row['id'] as String,
+            userId: row['user_id'] as String,
+            date: date,
+            productivityScore:
+                Value((row['productivity_score'] as num?)?.toInt()),
+            antiWasteScore: Value((row['anti_waste_score'] as num?)?.toInt()),
+            notesText: Value(remoteNotes),
+            extractedTags: Value(remoteTags),
+            highlight: Value(row['highlight'] as String?),
+            dayType: Value(row['day_type'] as String? ?? 'normal'),
+            sleepHours: Value((row['sleep_hours'] as num?)?.toDouble()),
+            energyLevel: Value((row['energy_level'] as num?)?.toInt()),
+            closedAt: Value(
+              row['closed_at'] != null
+                  ? UtcTime.fromIso(row['closed_at'] as String)
+                  : null,
+            ),
+            createdAt: UtcTime.fromIso(row['created_at'] as String),
+            updatedAt: remoteUpdated,
+            serverUpdatedAt: Value(
+              UtcTime.fromIso(row['server_updated_at'] as String),
+            ),
+            deletedAt: Value(
+              row['deleted_at'] != null
+                  ? UtcTime.fromIso(row['deleted_at'] as String)
+                  : null,
+            ),
+            isSynced: const Value(true),
+          ),
+        );
   }
 
   Future<void> _mergeRemoteChallenge(Map<String, dynamic> row) async {
@@ -1203,10 +1547,14 @@ class SyncEngine {
         )) {
       return;
     }
+    await _insertRemoteChallenge(row);
+  }
 
+  Future<void> _insertRemoteChallenge(Map<String, dynamic> row) async {
+    final remoteUpdated = UtcTime.fromIso(row['updated_at'] as String);
     await _db.into(_db.challenges).insertOnConflictUpdate(
           ChallengesCompanion.insert(
-            id: id,
+            id: row['id'] as String,
             userId: row['user_id'] as String,
             title: row['title'] as String,
             startDate: row['start_date'] as String,
@@ -1243,10 +1591,14 @@ class SyncEngine {
         )) {
       return;
     }
+    await _insertRemoteChallengeLog(row);
+  }
 
+  Future<void> _insertRemoteChallengeLog(Map<String, dynamic> row) async {
+    final remoteUpdated = UtcTime.fromIso(row['updated_at'] as String);
     await _db.into(_db.challengeLogs).insertOnConflictUpdate(
           ChallengeLogsCompanion.insert(
-            id: id,
+            id: row['id'] as String,
             userId: row['user_id'] as String,
             challengeId: row['challenge_id'] as String,
             date: row['date'] as String,
@@ -1269,10 +1621,21 @@ class SyncEngine {
 
   Future<void> _mergeRemoteWeeklyReview(Map<String, dynamic> row) async {
     final id = row['id'] as String;
+    final userId = row['user_id'] as String;
+    final weekStartDate = row['week_start_date'] as String;
     final remoteUpdated = UtcTime.fromIso(row['updated_at'] as String);
-    final local = await (_db.select(_db.weeklyReviews)
+    final byId = await (_db.select(_db.weeklyReviews)
           ..where((t) => t.id.equals(id)))
         .getSingleOrNull();
+    final activeByWeek = await (_db.select(_db.weeklyReviews)
+          ..where((t) =>
+              t.userId.equals(userId) &
+              t.weekStartDate.equals(weekStartDate) &
+              t.deletedAt.isNull())
+          ..limit(1))
+        .getSingleOrNull();
+
+    final local = byId ?? activeByWeek;
     if (local != null &&
         _localWinsLww(
           localIsSynced: local.isSynced,
@@ -1281,10 +1644,26 @@ class SyncEngine {
         )) {
       return;
     }
+    if (activeByWeek != null && activeByWeek.id != id) {
+      if (_localWinsLww(
+        localIsSynced: activeByWeek.isSynced,
+        localUpdatedAt: activeByWeek.updatedAt,
+        remoteUpdatedAt: remoteUpdated,
+      )) {
+        return;
+      }
+      await (_db.delete(_db.weeklyReviews)
+            ..where((t) => t.id.equals(activeByWeek.id)))
+          .go();
+    }
+    await _insertRemoteWeeklyReview(row);
+  }
 
+  Future<void> _insertRemoteWeeklyReview(Map<String, dynamic> row) async {
+    final remoteUpdated = UtcTime.fromIso(row['updated_at'] as String);
     await _db.into(_db.weeklyReviews).insertOnConflictUpdate(
           WeeklyReviewsCompanion.insert(
-            id: id,
+            id: row['id'] as String,
             userId: row['user_id'] as String,
             weekStartDate: row['week_start_date'] as String,
             nextWeekAdjustment:
@@ -1319,7 +1698,6 @@ class SyncEngine {
         .getSingleOrNull();
 
     if (local != null) {
-      // Only propagate soft delete if not locally dirty, or preserve local soft delete.
       if (remoteDeletedAt != null && local.deletedAt == null) {
         affectedDates.add(local.date);
         await (_db.update(_db.pomodoroSessions)..where((t) => t.id.equals(id)))
@@ -1337,7 +1715,6 @@ class SyncEngine {
     }
 
     affectedDates.add(date);
-
     await _db.into(_db.pomodoroSessions).insert(
           PomodoroSessionsCompanion.insert(
             id: id,
@@ -1373,12 +1750,54 @@ class SyncEngine {
         );
   }
 
+  Future<void> _insertRemotePomodoroSession(
+    Map<String, dynamic> row,
+    Set<String> affectedDates,
+  ) async {
+    final date = row['date'] as String;
+    affectedDates.add(date);
+    final remoteDeletedAt = row['deleted_at'] != null
+        ? UtcTime.fromIso(row['deleted_at'] as String)
+        : null;
+    await _db.into(_db.pomodoroSessions).insertOnConflictUpdate(
+          PomodoroSessionsCompanion.insert(
+            id: row['id'] as String,
+            userId: row['user_id'] as String,
+            date: date,
+            startedAt: UtcTime.fromIso(row['started_at'] as String),
+            endedAt: Value(
+              row['ended_at'] != null
+                  ? UtcTime.fromIso(row['ended_at'] as String)
+                  : null,
+            ),
+            durationSec: Value((row['duration_sec'] as num? ?? 0).toInt()),
+            kind: Value(row['kind'] as String? ?? 'focus'),
+            taskId: Value(row['task_id'] as String?),
+            completed: Value(row['completed'] as bool? ?? false),
+            projectId: Value(row['project_id'] as String?),
+            mode: Value(row['mode'] as String? ?? 'countdown'),
+            plannedDurationSec:
+                Value((row['planned_duration_sec'] as num? ?? 0).toInt()),
+            actualDurationSec:
+                Value((row['actual_duration_sec'] as num? ?? 0).toInt()),
+            wasInterrupted: Value(row['was_interrupted'] as bool? ?? false),
+            isManual: Value(row['is_manual'] as bool? ?? false),
+            createdAt: UtcTime.fromIso(row['created_at'] as String),
+            updatedAt: UtcTime.fromIso(row['updated_at'] as String),
+            serverUpdatedAt: Value(
+              UtcTime.fromIso(row['server_updated_at'] as String),
+            ),
+            deletedAt: Value(remoteDeletedAt),
+            isSynced: const Value(true),
+          ),
+        );
+  }
+
   Future<void> _mergeRemoteTimeWasteEntry(
     Map<String, dynamic> row,
     Set<String> affectedDates,
   ) async {
     final id = row['id'] as String;
-    final date = row['date'] as String;
     final remoteUpdated = UtcTime.fromIso(row['updated_at'] as String);
     final local = await (_db.select(_db.timeWasteEntries)
           ..where((t) => t.id.equals(id)))
@@ -1391,6 +1810,20 @@ class SyncEngine {
         )) {
       return;
     }
+    await _insertRemoteTimeWasteEntry(row, affectedDates, local);
+  }
+
+  Future<void> _insertRemoteTimeWasteEntry(
+    Map<String, dynamic> row,
+    Set<String> affectedDates,
+    TimeWasteEntry? existingLocal,
+  ) async {
+    final id = row['id'] as String;
+    final local = existingLocal ??
+        await (_db.select(_db.timeWasteEntries)..where((t) => t.id.equals(id)))
+            .getSingleOrNull();
+    final date = row['date'] as String;
+    final remoteUpdated = UtcTime.fromIso(row['updated_at'] as String);
 
     affectedDates.add(date);
     if (local != null && local.date != date) {
@@ -1406,6 +1839,54 @@ class SyncEngine {
             minutes: (row['minutes'] as num).toInt(),
             note: Value(row['note'] as String?),
             occurredAt: UtcTime.fromIso(row['occurred_at'] as String),
+            createdAt: UtcTime.fromIso(row['created_at'] as String),
+            updatedAt: remoteUpdated,
+            serverUpdatedAt: Value(
+              UtcTime.fromIso(row['server_updated_at'] as String),
+            ),
+            deletedAt: Value(
+              row['deleted_at'] != null
+                  ? UtcTime.fromIso(row['deleted_at'] as String)
+                  : null,
+            ),
+            isSynced: const Value(true),
+          ),
+        );
+  }
+
+  Future<void> _mergeRemoteCalendarEvent(Map<String, dynamic> row) async {
+    final id = row['id'] as String;
+    final remoteUpdated = UtcTime.fromIso(row['updated_at'] as String);
+    final local = await (_db.select(_db.calendarEvents)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (local != null &&
+        _localWinsLww(
+          localIsSynced: local.isSynced,
+          localUpdatedAt: local.updatedAt,
+          remoteUpdatedAt: remoteUpdated,
+        )) {
+      return;
+    }
+    await _insertRemoteCalendarEvent(row);
+  }
+
+  Future<void> _insertRemoteCalendarEvent(Map<String, dynamic> row) async {
+    final remoteUpdated = UtcTime.fromIso(row['updated_at'] as String);
+    final rawDays = row['days_of_week'] as List<dynamic>?;
+    final daysOfWeek = rawDays?.map((e) => (e as num).toInt()).toList();
+
+    await _db.into(_db.calendarEvents).insertOnConflictUpdate(
+          CalendarEventsCompanion.insert(
+            id: row['id'] as String,
+            userId: row['user_id'] as String,
+            title: row['title'] as String,
+            startDate: row['start_date'] as String,
+            endDate: Value(row['end_date'] as String?),
+            startTime: row['start_time'] as String,
+            endTime: row['end_time'] as String,
+            daysOfWeek: Value(daysOfWeek),
+            note: Value(row['note'] as String?),
             createdAt: UtcTime.fromIso(row['created_at'] as String),
             updatedAt: remoteUpdated,
             serverUpdatedAt: Value(
@@ -1439,30 +1920,13 @@ class SyncEngine {
     final cutoff = UtcTime.now().subtract(tombstoneRetention);
     final cutoffIso = UtcTime.toIso(cutoff);
 
-    const tables = [
-      'challenge_logs',
-      'challenges',
-      'time_waste_entries',
-      'pomodoro_sessions',
-      'weekly_reviews',
-      'tasks',
-      'inbox_items',
-      'recurring_tasks',
-      'daily_logs',
-      'projects',
-      'settings',
-    ];
-
-    for (final tbl in tables) {
+    for (final tbl in syncTableOrder) {
       await _db.customStatement(
         'DELETE FROM $tbl WHERE user_id = ? AND is_synced = 1 AND deleted_at IS NOT NULL AND deleted_at < ?',
         [userId, cutoffIso],
       );
-      await _remote.deleteOldTombstones(
-        table: tbl,
-        userId: userId,
-        cutoffIso: cutoffIso,
-      );
+      // Never purge tombstones from Supabase so devices offline >30d
+      // always receive deleted_at tombstones cleanly.
     }
   }
 }
@@ -1523,6 +1987,8 @@ class SyncController extends Notifier<SyncStatusState> {
   }
 
   RemoteSyncGateway? _buildGateway() {
+    final override = ref.read(syncRemoteGatewayOverrideProvider);
+    if (override != null) return override;
     try {
       return SupabaseRemoteSyncGateway(Supabase.instance.client);
     } catch (_) {
@@ -1607,15 +2073,15 @@ class SyncController extends Notifier<SyncStatusState> {
     }
   }
 
-  Future<void> syncNow({bool isRetry = false}) async {
-    if (_isRunning) return;
+  Future<bool> syncNow({bool isRetry = false}) async {
+    if (_isRunning) return false;
     if (ref.read(timerControllerProvider).status == TimerStatus.running) {
-      return;
+      return false;
     }
     final auth = ref.read(authControllerProvider);
-    if (!auth.isAuthenticated) return;
+    if (!auth.isAuthenticated) return false;
     final gateway = _buildGateway();
-    if (gateway == null) return;
+    if (gateway == null) return false;
 
     final userId = auth.userId;
     final gen = _generation;
@@ -1635,7 +2101,7 @@ class SyncController extends Notifier<SyncStatusState> {
     try {
       final syncedAt = await engine.synchronize(userId);
       final pending = await engine.countUnsyncedRows(userId);
-      if (_isStaleGeneration(gen, userId)) return;
+      if (_isStaleGeneration(gen, userId)) return false;
       state = SyncStatusState(
         phase: SyncPhase.idle,
         pendingCount: pending,
@@ -1643,19 +2109,21 @@ class SyncController extends Notifier<SyncStatusState> {
         consecutiveFailures: 0,
         schemaOutdated: false,
       );
+      return true;
     } on SyncSchemaOutdatedException catch (err) {
       final pending = await engine.countUnsyncedRows(userId);
-      if (_isStaleGeneration(gen, userId)) return;
+      if (_isStaleGeneration(gen, userId)) return false;
       state = state.copyWith(
         phase: SyncPhase.error,
         pendingCount: pending,
         lastError: err.toString(),
         schemaOutdated: true,
       );
+      return false;
     } catch (err) {
       final failures = state.consecutiveFailures + 1;
       final pending = await engine.countUnsyncedRows(userId);
-      if (_isStaleGeneration(gen, userId)) return;
+      if (_isStaleGeneration(gen, userId)) return false;
       state = state.copyWith(
         phase: SyncPhase.error,
         pendingCount: pending,
@@ -1663,7 +2131,6 @@ class SyncController extends Notifier<SyncStatusState> {
         consecutiveFailures: failures,
         schemaOutdated: false,
       );
-      // Exponential backoff (2s, 4s, 8s, ... capped at 60s), max 4 retries.
       if (failures <= 4) {
         final delaySec = math.min(60, 1 << failures);
         _backoffTimer?.cancel();
@@ -1671,9 +2138,67 @@ class SyncController extends Notifier<SyncStatusState> {
           unawaited(syncNow(isRetry: true));
         });
       }
+      return false;
     } finally {
       _isRunning = false;
     }
+  }
+
+  /// Wipes all locally stored data and sync cursors/quarantine for the active user.
+  Future<void> clearLocalData() async {
+    final auth = ref.read(authControllerProvider);
+    final userId = auth.userId;
+    final db = ref.read(appDatabaseProvider);
+    final prefs = ref.read(sharedPreferencesProvider);
+
+    _inactivityTimer?.cancel();
+    _backoffTimer?.cancel();
+
+    await db.transaction(() async {
+      await (db.delete(db.activeTimers)).go();
+      await (db.delete(db.dailyStats)..where((t) => t.userId.equals(userId)))
+          .go();
+      await (db.delete(db.challengeLogs)..where((t) => t.userId.equals(userId)))
+          .go();
+      await (db.delete(db.challenges)..where((t) => t.userId.equals(userId)))
+          .go();
+      await (db.delete(db.pomodoroSessions)
+            ..where((t) => t.userId.equals(userId)))
+          .go();
+      await (db.delete(db.timeWasteEntries)
+            ..where((t) => t.userId.equals(userId)))
+          .go();
+      await (db.delete(db.calendarEvents)
+            ..where((t) => t.userId.equals(userId)))
+          .go();
+      await (db.delete(db.weeklyReviews)..where((t) => t.userId.equals(userId)))
+          .go();
+      await (db.delete(db.dailyLogs)..where((t) => t.userId.equals(userId)))
+          .go();
+      await (db.delete(db.tasks)..where((t) => t.userId.equals(userId))).go();
+      await (db.delete(db.inboxItems)..where((t) => t.userId.equals(userId)))
+          .go();
+      await (db.delete(db.recurringTasks)
+            ..where((t) => t.userId.equals(userId)))
+          .go();
+      await (db.delete(db.projects)..where((t) => t.userId.equals(userId)))
+          .go();
+      await (db.delete(db.settings)..where((t) => t.userId.equals(userId))).go();
+    });
+
+    final keysToRemove = prefs.getKeys().where((k) =>
+        k.startsWith('sync_rpc_cursor_${userId}_') ||
+        k.startsWith('sync_cursor_${userId}_') ||
+        k.startsWith('sync_cursor_id_${userId}_') ||
+        k == 'sync_last_at_$userId' ||
+        k == 'sync_quarantine_$userId' ||
+        k == 'last_tombstone_cleanup_at_$userId');
+    for (final key in keysToRemove.toList()) {
+      await prefs.remove(key);
+    }
+
+    if (!ref.mounted) return;
+    state = SyncStatusState.initial;
   }
 }
 
@@ -1682,29 +2207,30 @@ class _NoopRemoteGateway implements RemoteSyncGateway {
   Future<int?> fetchServerSchemaVersion() async => null;
 
   @override
-  Future<List<Map<String, dynamic>>> pullDelta({
-    required String table,
-    required String columns,
-    required String userId,
-    required String? cursorIso,
-    String? cursorId,
-    required int limit,
+  Future<Map<String, dynamic>> syncPushBatch({
+    required int clientSchemaVersion,
+    required Map<String, List<Map<String, dynamic>>> payload,
   }) async =>
-      const [];
+      const {
+        'applied': <Map<String, dynamic>>[],
+        'rejected': <Map<String, dynamic>>[],
+        'conflicts': <Map<String, dynamic>>[],
+      };
 
   @override
-  Future<void> upsertBatch({
-    required String table,
-    required List<Map<String, dynamic>> rows,
-  }) async {}
-
-  @override
-  Future<void> deleteOldTombstones({
-    required String table,
-    required String userId,
-    required String cutoffIso,
-  }) async {}
+  Future<Map<String, dynamic>> syncPullDelta({
+    required int clientSchemaVersion,
+    required Map<String, dynamic> cursors,
+  }) async =>
+      const {
+        'rows': <String, dynamic>{},
+        'has_more': <String, dynamic>{},
+        'next_cursors': <String, dynamic>{},
+      };
 }
+
+final syncRemoteGatewayOverrideProvider =
+    Provider<RemoteSyncGateway?>((ref) => null);
 
 final syncControllerProvider =
     NotifierProvider<SyncController, SyncStatusState>(SyncController.new);

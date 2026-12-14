@@ -68,6 +68,39 @@ final recurringTemplatesStreamProvider =
   return ref.watch(todayRepositoryProvider).watchRecurringTemplates();
 });
 
+final bucketTasksStreamProvider = StreamProvider.family<
+    List<TaskWithSubtasks>, ({String bucket, String? plannedWeekStart})>(
+  (ref, arg) {
+    return ref.watch(todayRepositoryProvider).watchBucketTasks(
+          arg.bucket,
+          plannedWeekStart: arg.plannedWeekStart,
+        );
+  },
+);
+
+final previousWeekLeftoversStreamProvider =
+    StreamProvider.family<List<TaskWithSubtasks>, String>(
+  (ref, currentWeekStart) {
+    return ref
+        .watch(todayRepositoryProvider)
+        .watchPreviousWeekLeftovers(currentWeekStart);
+  },
+);
+
+final weekScheduledTasksStreamProvider = StreamProvider.family<
+    Map<String, List<TaskWithSubtasks>>, ({String startDate, String endDate})>(
+  (ref, arg) {
+    return ref
+        .watch(todayRepositoryProvider)
+        .watchWeekScheduledTasks(arg.startDate, arg.endDate);
+  },
+);
+
+final weeklyReviewStreamProvider =
+    StreamProvider.family<WeeklyReview?, String>((ref, weekStartDate) {
+  return ref.watch(todayRepositoryProvider).watchWeeklyReview(weekStartDate);
+});
+
 class TodayQuickAddTickNotifier extends Notifier<int> {
   @override
   int build() => 0;

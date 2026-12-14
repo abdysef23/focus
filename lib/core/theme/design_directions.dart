@@ -332,6 +332,11 @@ class DesignDirectionSpec {
           borderRadius: BorderRadius.circular(cardRadius >= 16 ? 7 : 5),
         ),
       ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: primary,
+        foregroundColor: onPrimary,
+        elevation: elevation > 0 ? elevation + 2 : 2,
+      ),
       extensions: [
         AppDesignTokens(
           cardRadius: cardRadius,

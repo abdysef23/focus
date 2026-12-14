@@ -37,6 +37,25 @@ class TodayHeaderCard extends StatelessWidget {
   final VoidCallback onWastedTimeTap;
   final VoidCallback onToggleOffDay;
 
+  static final Map<String, DateFormat> _formatterCache = {};
+  static final Map<String, String> _formattedDateCache = {};
+
+  static String _cachedFormattedDate(String localeName, String logicalDate) {
+    final key = '$localeName|$logicalDate';
+    final cached = _formattedDateCache[key];
+    if (cached != null) return cached;
+    if (_formattedDateCache.length > 32) {
+      _formattedDateCache.clear();
+    }
+    final formatter = _formatterCache.putIfAbsent(
+      localeName,
+      () => DateFormat.yMMMMEEEEd(localeName),
+    );
+    final formatted = formatter.format(LogicalDate.parseYmdUtc(logicalDate));
+    _formattedDateCache[key] = formatted;
+    return formatted;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -45,10 +64,8 @@ class TodayHeaderCard extends StatelessWidget {
     final percent = (progress * 100).round();
     final remainingLeaves = math.max(0, totalLeaves - doneLeaves);
 
-    final parsedDate = LogicalDate.parseYmdUtc(logicalDate);
     final localeName = Localizations.localeOf(context).languageCode;
-    final formattedDate =
-        DateFormat.yMMMMEEEEd(localeName).format(parsedDate);
+    final formattedDate = _cachedFormattedDate(localeName, logicalDate);
 
     return Card(
       child: Padding(
@@ -66,13 +83,6 @@ class TodayHeaderCard extends StatelessWidget {
                         formattedDate,
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        logicalDate,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                       SizedBox(height: tokens.itemSpacing * 0.75),

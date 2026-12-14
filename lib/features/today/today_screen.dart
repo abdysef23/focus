@@ -7,18 +7,24 @@ import '../../core/theme/project_visuals.dart';
 import '../../core/utils/logical_date.dart';
 import '../../core/utils/pomodoro_math.dart';
 import '../../data/local/database.dart';
+import '../../data/repositories/calendar_events_repository.dart';
 import '../../data/repositories/pomodoro_repository.dart';
 import '../../data/repositories/projects_repository.dart';
 import '../../data/repositories/today_repository.dart';
 import '../../data/sync/sync_service.dart';
 import '../../l10n/app_localizations.dart';
+import '../events/events_screen.dart';
 import '../recurring/recurring_tasks_screen.dart';
+import '../shared/quick_add_sheet.dart';
+import '../shared/task_move_helper.dart';
 import '../timer/focus_timer_screen.dart';
 import '../timer/timer_controller.dart';
 import 'today_providers.dart';
+import 'widgets/evening_closure_wizard.dart';
 import 'widgets/numbered_notes_card.dart';
 import 'widgets/today_header_card.dart';
 import 'widgets/today_sheets.dart';
+import 'widgets/weekly_review_sheet.dart';
 
 class TodayScreen extends ConsumerStatefulWidget {
   const TodayScreen({super.key, this.compactTasksOnly = false});
@@ -31,7 +37,7 @@ class TodayScreen extends ConsumerStatefulWidget {
 }
 
 class _TodayScreenState extends ConsumerState<TodayScreen> {
-  String? _initializedDate;
+  String? _initializedKey;
   CarryoverCandidateSummary? _carryoverCandidate;
   bool _absencePromptShown = false;
   bool _showCompleted = true;
@@ -46,47 +52,54 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     super.dispose();
   }
 
-  Future<void> _ensureInitialized(String todayDate) async {
-    if (_initializedDate == todayDate) return;
-    _initializedDate = todayDate;
+  Future<void> _ensureInitialized(String userId, String todayDate) async {
+    final key = '$userId|$todayDate';
+    if (_initializedKey == key) return;
+    _initializedKey = key;
 
-    final repo = ref.read(todayRepositoryProvider);
-    final initResult = await repo.checkAndInitializeDay(todayDate);
-    final candidate = await repo.findCarryoverCandidates(todayDate);
+    try {
+      final repo = ref.read(todayRepositoryProvider);
+      final initResult = await repo.checkAndInitializeDay(todayDate);
+      final candidate = await repo.findCarryoverCandidates(todayDate);
 
-    if (!mounted) return;
-    setState(() {
-      _carryoverCandidate = candidate;
-    });
-
-    if (initResult.needsAbsencePrompt && !_absencePromptShown) {
-      _absencePromptShown = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        if (!mounted) return;
-        final l10n = AppLocalizations.of(context);
-        final markOff = await showAbsenceResolutionDialog(
-          context,
-          missedDaysCount: initResult.missedDatesNeedingChoice.length,
-        );
-        if (markOff == null) return;
-        await repo.resolveAbsence(
-          missedDates: initResult.missedDatesNeedingChoice,
-          markAsOffDays: markOff,
-        );
-        ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
-        if (!mounted) return;
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                markOff
-                    ? l10n.absenceResolvedOff
-                    : l10n.absenceResolvedMissed,
-              ),
-            ),
-          );
+      if (!mounted) return;
+      setState(() {
+        _carryoverCandidate = candidate;
       });
+
+      if (initResult.needsAbsencePrompt && !_absencePromptShown) {
+        _absencePromptShown = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          if (!mounted) return;
+          final l10n = AppLocalizations.of(context);
+          final markOff = await showAbsenceResolutionDialog(
+            context,
+            missedDaysCount: initResult.missedDatesNeedingChoice.length,
+          );
+          if (markOff == null) return;
+          await repo.resolveAbsence(
+            missedDates: initResult.missedDatesNeedingChoice,
+            markAsOffDays: markOff,
+          );
+          ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
+          if (!mounted) return;
+          ScaffoldMessenger.of(context)
+            ..clearSnackBars()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  markOff
+                      ? l10n.absenceResolvedOff
+                      : l10n.absenceResolvedMissed,
+                ),
+              ),
+            );
+        });
+      }
+    } catch (_) {
+      if (_initializedKey == key) {
+        _initializedKey = null;
+      }
     }
   }
 
@@ -107,9 +120,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (err, _) => Center(child: Text(err.toString())),
       data: (todayDate) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          _ensureInitialized(todayDate);
-        });
+        final userId = ref.watch(todayRepositoryProvider).userId;
+        final initKey = '$userId|$todayDate';
+        if (_initializedKey != initKey) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _ensureInitialized(userId, todayDate);
+          });
+        }
 
         final tasksAsync = ref.watch(dayTasksStreamProvider(todayDate));
         final overdueCount =
@@ -122,6 +139,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         final wasteAsync = ref.watch(dayTimeWasteStreamProvider(todayDate));
         final focusAsync = ref.watch(dayFocusSessionsStreamProvider(todayDate));
         final streakAsync = ref.watch(currentStreakStreamProvider(todayDate));
+        final eventsAsync = ref.watch(calendarEventsForDateProvider(todayDate));
         final projectsAsync = ref.watch(projectsWithStatsStreamProvider(false));
         final settings = ref.watch(userSettingsStreamProvider).value;
 
@@ -132,6 +150,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         });
 
         final tasks = tasksAsync.value ?? const <TaskWithSubtasks>[];
+        final todayEvents = eventsAsync.value ?? const <CalendarEvent>[];
         final log = logAsync.value;
         final wasteEntries = wasteAsync.value ?? const <TimeWasteEntry>[];
         final focusSessions = focusAsync.value ?? const <PomodoroSession>[];
@@ -142,6 +161,18 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         ];
         final projectById = {for (final p in projects) p.id: p};
         final unitPomodoroMin = settings?.pomodoroFocusMin ?? 25;
+        final weekStartDay = settings?.weekStartDay ?? 6;
+        final weeklyReviewDay = settings?.weeklyReviewDay ?? 5;
+        final currentWeekStart = LogicalDate.weekStartFor(
+          todayDate,
+          weekStartDay: weekStartDay,
+        );
+        final weeklyReviewAsync =
+            ref.watch(weeklyReviewStreamProvider(currentWeekStart));
+        final showWeeklyReviewBanner =
+            LogicalDate.isoWeekday(todayDate) == weeklyReviewDay &&
+                weeklyReviewAsync.hasValue &&
+                weeklyReviewAsync.value == null;
 
         final doneLeaves =
             tasks.fold<int>(0, (sum, item) => sum + item.completedLeafCount);
@@ -161,12 +192,23 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         final isOffDay = log?.dayType == 'off';
         final isFrozen = TodayRepository.isDayFrozen(log);
         final canReopen = TodayRepository.canReopenFrozenDay(log);
+        final activeTimer = ref.watch(
+          timerControllerProvider.select(
+            (s) => (
+              active: s.status == TimerStatus.running ||
+                  s.status == TimerStatus.paused,
+              taskId: s.taskId,
+            ),
+          ),
+        );
 
         if (widget.compactTasksOnly) {
           return _CompactTasksView(
             todayDate: todayDate,
             tasks: tasks,
             isFrozen: isFrozen,
+            hasActiveTimer: activeTimer.active,
+            activeTimerTaskId: activeTimer.taskId,
             inlineAddCtrl: _inlineAddCtrl,
             onInlineAdd: () => _handleInlineAdd(todayDate),
             onToggleTask: (id, v) =>
@@ -179,18 +221,22 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           bindings: {
             const SingleActivator(LogicalKeyboardKey.keyN, control: true): () =>
                 _handleAddTask(todayDate),
-            const SingleActivator(LogicalKeyboardKey.enter, control: true): () =>
+            const SingleActivator(LogicalKeyboardKey.enter, control: true): () {
+              if (!isFrozen) {
                 _handleCloseDay(
                   todayDate: todayDate,
                   log: log,
                   hasUnfinished: tasks.any((t) => !t.effectiveCompleted),
-                ),
+                );
+              }
+            },
           },
           child: Focus(
-            autofocus: true,
+            autofocus: false,
             child: _TodayBody(
               todayDate: todayDate,
               tasks: tasks,
+              todayEvents: todayEvents,
               overdueCount: overdueCount,
               overdueTasks: overdueTasks,
               projectById: projectById,
@@ -207,6 +253,14 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
               isOffDay: isOffDay,
               isFrozen: isFrozen,
               canReopen: canReopen,
+              hasActiveTimer: activeTimer.active,
+              activeTimerTaskId: activeTimer.taskId,
+              showWeeklyReviewBanner: showWeeklyReviewBanner,
+              onOpenWeeklyReview: () => showWeeklyReviewSheet(
+                context,
+                todayDate: todayDate,
+                weekStartDate: currentWeekStart,
+              ),
               showCompleted: _showCompleted,
               showOverdue: _showOverdue,
               inlineAddCtrl: _inlineAddCtrl,
@@ -235,6 +289,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
               onDeleteTask: _handleDeleteTask,
               onCarryOverSingle: (taskId) =>
                   _handleCarryoverSingle(todayDate, taskId),
+              onToggleTopPriority: (taskId, nextTop) =>
+                  _handleToggleTopPriority(taskId, nextTop),
+              onQuickMove: (task) => _handleQuickMove(task, todayDate),
               onOpenTimeWaste: () =>
                   _handleOpenTimeWaste(todayDate, wasteEntries),
               onToggleOffDay: () => _handleToggleOffDay(todayDate, isOffDay),
@@ -256,6 +313,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 MaterialPageRoute<void>(
                   builder: (_) =>
                       RecurringTasksScreen(logicalTodayDate: todayDate),
+                ),
+              ),
+              onOpenEvents: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => EventsScreen(logicalTodayDate: todayDate),
                 ),
               ),
             ),
@@ -281,13 +343,23 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   }
 
   Future<void> _handleStartFocusOnTask(TaskItem task) async {
-    await ref.read(timerControllerProvider.notifier).startOrSwitchTask(
-          taskId: task.id,
-          taskTitle: task.title,
-          projectId: task.projectId,
-          customPomodoroMin: task.customPomodoroMin,
-        );
+    final allowed =
+        await ref.read(timerControllerProvider.notifier).startOrSwitchTask(
+              taskId: task.id,
+              taskTitle: task.title,
+              projectId: task.projectId,
+              customPomodoroMin: task.customPomodoroMin,
+            );
     if (!mounted) return;
+    if (!allowed) {
+      final l10n = AppLocalizations.of(context);
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(content: Text(l10n.timerStopFirstToSwitchTask)),
+        );
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => const FocusTimerScreen(),
@@ -301,7 +373,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       task: task,
       projects: projects,
     );
-    if (result == null) return;
+    if (result == null || !mounted) return;
     try {
       final repo = ref.read(todayRepositoryProvider);
       await repo.updateTask(
@@ -323,7 +395,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           targetDate: result.rescheduleDate!,
         );
       }
-      ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
+      if (mounted) {
+        ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
+      }
     } on FrozenDayException {
       _showFrozenError();
     }
@@ -348,13 +422,17 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
-    await ref.read(todayRepositoryProvider).reopenDay(todayDate);
-    ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(l10n.todayReopenSuccess)));
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref.read(todayRepositoryProvider).reopenDay(todayDate);
+      if (!mounted) return;
+      ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(l10n.todayReopenSuccess)));
+    } on StateError {
+      _showFrozenError();
+    }
   }
 
   void _showFrozenError() {
@@ -371,21 +449,73 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     String todayDate, {
     String? parentTaskId,
   }) async {
-    final title = await showAddTaskDialog(
+    if (parentTaskId != null) {
+      final title = await showAddTaskDialog(
+        context,
+        isSubtask: true,
+      );
+      if (title == null || !mounted) return;
+      try {
+        await ref.read(todayRepositoryProvider).addTask(
+              date: todayDate,
+              title: title,
+              parentTaskId: parentTaskId,
+            );
+        if (mounted) {
+          ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
+        }
+      } on FrozenDayException {
+        _showFrozenError();
+      }
+      return;
+    }
+
+    final weekStartDay =
+        ref.read(userSettingsStreamProvider).value?.weekStartDay ?? 6;
+    await showUnifiedQuickAddSheet(
       context,
-      isSubtask: parentTaskId != null,
+      ref,
+      todayDate: todayDate,
+      weekStartDay: weekStartDay,
+      initialKind: QuickAddKind.task,
+      initialDestination: QuickAddDestination.today,
     );
-    if (title == null) return;
+  }
+
+  Future<void> _handleToggleTopPriority(
+    String taskId,
+    bool nextTopPriority,
+  ) async {
+    final l10n = AppLocalizations.of(context);
     try {
-      await ref.read(todayRepositoryProvider).addTask(
-            date: todayDate,
-            title: title,
-            parentTaskId: parentTaskId,
+      final updated = await ref.read(todayRepositoryProvider).setTaskTopPriority(
+            taskId: taskId,
+            isTopPriority: nextTopPriority,
           );
+      if (nextTopPriority && !updated && mounted) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(content: Text(l10n.todayTopPriorityMaxSnackbar)),
+          );
+        return;
+      }
       ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
     } on FrozenDayException {
       _showFrozenError();
     }
+  }
+
+  Future<void> _handleQuickMove(TaskItem task, String todayDate) async {
+    final weekStartDay =
+        ref.read(userSettingsStreamProvider).value?.weekStartDay ?? 6;
+    await showQuickMoveSheet(
+      context,
+      ref,
+      task: task,
+      todayDate: todayDate,
+      weekStartDay: weekStartDay,
+    );
   }
 
   Future<void> _handleToggleTask({
@@ -394,9 +524,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   }) async {
     final l10n = AppLocalizations.of(context);
     final repo = ref.read(todayRepositoryProvider);
+    final syncCtrl = ref.read(syncControllerProvider.notifier);
     try {
       await repo.toggleTaskCompletion(taskId: taskId, isCompleted: nextValue);
-      ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
+      syncCtrl.scheduleInactivitySync();
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
@@ -406,11 +537,16 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             duration: const Duration(seconds: 2),
             action: SnackBarAction(
               label: l10n.undoAction,
-              onPressed: () {
-                repo.toggleTaskCompletion(
-                  taskId: taskId,
-                  isCompleted: !nextValue,
-                );
+              onPressed: () async {
+                try {
+                  await repo.toggleTaskCompletion(
+                    taskId: taskId,
+                    isCompleted: !nextValue,
+                  );
+                  syncCtrl.scheduleInactivitySync();
+                } on FrozenDayException {
+                  _showFrozenError();
+                }
               },
             ),
           ),
@@ -423,9 +559,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   Future<void> _handleDeleteTask(String taskId) async {
     final l10n = AppLocalizations.of(context);
     final repo = ref.read(todayRepositoryProvider);
+    final syncCtrl = ref.read(syncControllerProvider.notifier);
     try {
       await repo.softDeleteTask(taskId);
-      ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
+      syncCtrl.scheduleInactivitySync();
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
@@ -435,10 +572,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             action: SnackBarAction(
               label: l10n.undoAction,
               onPressed: () async {
-                await repo.restoreTask(taskId);
-                ref
-                    .read(syncControllerProvider.notifier)
-                    .scheduleInactivitySync();
+                try {
+                  await repo.restoreTask(taskId);
+                  syncCtrl.scheduleInactivitySync();
+                } on FrozenDayException {
+                  _showFrozenError();
+                }
               },
             ),
           ),
@@ -481,6 +620,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
               );
       if (carried) {
         ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
+        await _refreshCarryover(todayDate);
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -506,6 +646,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         .moveOldOverdueToInbox(todayDate, olderThanDays: 7);
     if (moved > 0) {
       ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
+      await _refreshCarryover(todayDate);
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -518,29 +659,20 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   Future<void> _handleCarryoverSingle(String todayDate, String taskId) async {
     final l10n = AppLocalizations.of(context);
     final tomorrowDate = LogicalDate.addDays(todayDate, 1);
-    try {
-      final carried =
-          await ref.read(todayRepositoryProvider).carryOverSingleTask(
-                taskId: taskId,
-                toDate: tomorrowDate,
-              );
-      if (carried) {
-        ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
-      }
-      if (!mounted) return;
+    final moved = await executeQuickMoveWithUndo(
+      context,
+      ref,
+      taskId: taskId,
+      targetBucket: 'scheduled',
+      targetDate: tomorrowDate,
+      destLabel: l10n.quickAddDestTomorrow,
+    );
+    if (!moved && mounted) {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
-          SnackBar(
-            content: Text(
-              carried
-                  ? l10n.todayCarryoverSingleDone
-                  : l10n.todayCarryoverAlreadyExists,
-            ),
-          ),
+          SnackBar(content: Text(l10n.todayCarryoverAlreadyExists)),
         );
-    } on FrozenDayException {
-      _showFrozenError();
     }
   }
 
@@ -550,12 +682,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   ) async {
     final l10n = AppLocalizations.of(context);
     final repo = ref.read(todayRepositoryProvider);
+    final syncCtrl = ref.read(syncControllerProvider.notifier);
     final submission = await showTimeWasteSheet(
       context,
       existingEntries: entries,
       onDeleteEntry: (id) async {
         await repo.softDeleteTimeWaste(id);
-        ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
+        syncCtrl.scheduleInactivitySync();
         if (!mounted) return;
         ScaffoldMessenger.of(context)
           ..clearSnackBars()
@@ -566,23 +699,21 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 label: l10n.undoAction,
                 onPressed: () async {
                   await repo.restoreTimeWaste(id);
-                  ref
-                      .read(syncControllerProvider.notifier)
-                      .scheduleInactivitySync();
+                  syncCtrl.scheduleInactivitySync();
                 },
               ),
             ),
           );
       },
     );
-    if (submission == null) return;
+    if (submission == null || !mounted) return;
     await repo.addTimeWaste(
       date: todayDate,
       reason: submission.reason,
       minutes: submission.minutes,
       note: submission.note,
     );
-    ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
+    syncCtrl.scheduleInactivitySync();
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
@@ -598,18 +729,20 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           date: todayDate,
           dayType: currentlyOff ? 'normal' : 'off',
         );
-    ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
+    if (mounted) {
+      ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
+    }
   }
 
   Future<void> _handleQuickCapture(String todayDate) async {
     final line = await showQuickCaptureSheet(context);
-    if (line == null) return;
+    if (line == null || !mounted) return;
     await ref.read(todayRepositoryProvider).appendQuickNote(
           date: todayDate,
           lineContent: line,
         );
-    ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
     if (!mounted) return;
+    ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
     final l10n = AppLocalizations.of(context);
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
@@ -621,40 +754,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     required DailyLog? log,
     required bool hasUnfinished,
   }) async {
-    final l10n = AppLocalizations.of(context);
-    final result = await showCloseDaySheet(
+    await showEveningClosureWizard(
       context,
-      initialProductivity: log?.productivityScore ?? 7,
-      initialAntiWaste: log?.antiWasteScore ?? 7,
-      initialHighlight: log?.highlight,
-      initialIsOffDay: log?.dayType == 'off',
-      hasUnfinishedTasks: hasUnfinished,
+      todayDate: todayDate,
+      log: log,
     );
-    if (result == null) return;
-
-    final repo = ref.read(todayRepositoryProvider);
-    await repo.saveDailyCheckIn(
-      date: todayDate,
-      productivityScore: result.productivityScore,
-      antiWasteScore: result.antiWasteScore,
-      highlight: result.highlight,
-      dayType: result.isOffDay ? 'off' : 'normal',
-      freezeDay: true,
-    );
-
-    if (result.carryOverToTomorrow && hasUnfinished) {
-      final tomorrowDate = LogicalDate.addDays(todayDate, 1);
-      await repo.carryOverUnfinishedTasks(
-        fromDate: todayDate,
-        toDate: tomorrowDate,
-      );
-    }
-
-    ref.read(syncControllerProvider.notifier).scheduleInactivitySync();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(l10n.closeDaySavedSnackbar)));
   }
 }
 
@@ -663,6 +767,8 @@ class _CompactTasksView extends StatelessWidget {
     required this.todayDate,
     required this.tasks,
     required this.isFrozen,
+    required this.hasActiveTimer,
+    required this.activeTimerTaskId,
     required this.inlineAddCtrl,
     required this.onInlineAdd,
     required this.onToggleTask,
@@ -672,6 +778,8 @@ class _CompactTasksView extends StatelessWidget {
   final String todayDate;
   final List<TaskWithSubtasks> tasks;
   final bool isFrozen;
+  final bool hasActiveTimer;
+  final String? activeTimerTaskId;
   final TextEditingController inlineAddCtrl;
   final VoidCallback onInlineAdd;
   final void Function(String id, bool next) onToggleTask;
@@ -742,8 +850,15 @@ class _CompactTasksView extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       trailing: IconButton(
+                        tooltip: hasActiveTimer &&
+                                activeTimerTaskId != item.task.id
+                            ? l10n.timerStopFirstToSwitchTask
+                            : l10n.todayStartPomodoro,
                         icon: const Icon(Icons.play_arrow_rounded),
-                        onPressed: () => onStartFocus(item.task),
+                        onPressed: hasActiveTimer &&
+                                activeTimerTaskId != item.task.id
+                            ? null
+                            : () => onStartFocus(item.task),
                       ),
                     );
                   },
@@ -758,6 +873,7 @@ class _TodayBody extends StatelessWidget {
   const _TodayBody({
     required this.todayDate,
     required this.tasks,
+    required this.todayEvents,
     required this.overdueCount,
     required this.overdueTasks,
     required this.projectById,
@@ -774,6 +890,10 @@ class _TodayBody extends StatelessWidget {
     required this.isOffDay,
     required this.isFrozen,
     required this.canReopen,
+    required this.hasActiveTimer,
+    required this.activeTimerTaskId,
+    required this.showWeeklyReviewBanner,
+    required this.onOpenWeeklyReview,
     required this.showCompleted,
     required this.showOverdue,
     required this.inlineAddCtrl,
@@ -793,16 +913,20 @@ class _TodayBody extends StatelessWidget {
     required this.onToggleTask,
     required this.onDeleteTask,
     required this.onCarryOverSingle,
+    required this.onToggleTopPriority,
+    required this.onQuickMove,
     required this.onOpenTimeWaste,
     required this.onToggleOffDay,
     required this.onSaveNotes,
     required this.onOpenQuickCapture,
     required this.onCloseDay,
     required this.onOpenRecurring,
+    required this.onOpenEvents,
   });
 
   final String todayDate;
   final List<TaskWithSubtasks> tasks;
+  final List<CalendarEvent> todayEvents;
   final int overdueCount;
   final List<TaskWithSubtasks> overdueTasks;
   final Map<String, Project> projectById;
@@ -819,6 +943,10 @@ class _TodayBody extends StatelessWidget {
   final bool isOffDay;
   final bool isFrozen;
   final bool canReopen;
+  final bool hasActiveTimer;
+  final String? activeTimerTaskId;
+  final bool showWeeklyReviewBanner;
+  final VoidCallback onOpenWeeklyReview;
   final bool showCompleted;
   final bool showOverdue;
   final TextEditingController inlineAddCtrl;
@@ -838,12 +966,15 @@ class _TodayBody extends StatelessWidget {
   final void Function(String taskId, bool nextValue) onToggleTask;
   final void Function(String taskId) onDeleteTask;
   final void Function(String taskId) onCarryOverSingle;
+  final void Function(String taskId, bool nextTopPriority) onToggleTopPriority;
+  final void Function(TaskItem task) onQuickMove;
   final VoidCallback onOpenTimeWaste;
   final VoidCallback onToggleOffDay;
   final Future<void> Function(String text) onSaveNotes;
   final VoidCallback onOpenQuickCapture;
   final VoidCallback onCloseDay;
   final VoidCallback onOpenRecurring;
+  final VoidCallback onOpenEvents;
 
   @override
   Widget build(BuildContext context) {
@@ -854,6 +985,12 @@ class _TodayBody extends StatelessWidget {
     final incompleteTasks = [
       for (final t in tasks) if (!t.effectiveCompleted) t,
     ];
+    final topPriorityTasks = [
+      for (final t in incompleteTasks) if (t.task.isTopPriority) t,
+    ];
+    final regularIncompleteTasks = [
+      for (final t in incompleteTasks) if (!t.task.isTopPriority) t,
+    ];
     final completedTasks = [
       for (final t in tasks) if (t.effectiveCompleted) t,
     ];
@@ -861,25 +998,87 @@ class _TodayBody extends StatelessWidget {
       0,
       (sum, t) => sum + t.effectiveEstimatedMinutes,
     );
+    final hasEvaluatedScores = log?.productivityScore != null ||
+        log?.antiWasteScore != null ||
+        (log?.highlight != null && log!.highlight!.isNotEmpty);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 820;
+    final isWide = MediaQuery.sizeOf(context).width >= 820;
 
-        Widget buildTaskCard(TaskWithSubtasks item) => _TaskItemCard(
-              item: item,
-              project: item.task.projectId != null
-                  ? projectById[item.task.projectId!]
-                  : null,
-              unitPomodoroMin: unitPomodoroMin,
-              isFrozen: isFrozen,
-              onStartFocus: onStartFocus,
-              onEditTask: onEditTask,
-              onToggleTask: onToggleTask,
-              onAddSubtask: onAddSubtask,
-              onDeleteTask: onDeleteTask,
-              onCarryOverSingle: onCarryOverSingle,
-            );
+    Widget buildTaskCard(TaskWithSubtasks item) {
+      final card = _TaskItemCard(
+        item: item,
+        project: item.task.projectId != null
+            ? projectById[item.task.projectId!]
+            : null,
+        unitPomodoroMin: unitPomodoroMin,
+        isFrozen: isFrozen,
+        hasActiveTimer: hasActiveTimer,
+        activeTimerTaskId: activeTimerTaskId,
+        onStartFocus: onStartFocus,
+        onEditTask: onEditTask,
+        onToggleTask: onToggleTask,
+        onAddSubtask: onAddSubtask,
+        onDeleteTask: onDeleteTask,
+        onCarryOverSingle: onCarryOverSingle,
+        onToggleTopPriority: onToggleTopPriority,
+        onQuickMove: onQuickMove,
+      );
+      if (item.effectiveCompleted) return card;
+      return Dismissible(
+        key: ValueKey('today-swipe-${item.task.id}'),
+        direction: DismissDirection.horizontal,
+        confirmDismiss: (_) async {
+          onQuickMove(item.task);
+          return false;
+        },
+        background: Container(
+          alignment: AlignmentDirectional.centerStart,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primary.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(tokens.cardRadius * 0.85),
+          ),
+          child: Icon(
+            Icons.drive_file_move_outlined,
+            color: theme.colorScheme.primary,
+          ),
+        ),
+        secondaryBackground: Container(
+          alignment: AlignmentDirectional.centerEnd,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primary.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(tokens.cardRadius * 0.85),
+          ),
+          child: Icon(
+            Icons.drive_file_move_outlined,
+            color: theme.colorScheme.primary,
+          ),
+        ),
+        child: card,
+      );
+    }
+
+    Widget buildTopPrioritiesHeader() => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            children: [
+              Icon(
+                Icons.star_rounded,
+                size: 18,
+                color: tokens.warningAmberColor,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                l10n.todayTopPrioritiesTitle,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ],
+          ),
+        );
 
         final tasksHeaderWidget = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1052,7 +1251,8 @@ class _TodayBody extends StatelessWidget {
               if (showOverdue) ...[
                 if (overdueTasks.any(
                   (o) =>
-                      o.task.date.compareTo(LogicalDate.addDays(todayDate, -7)) <
+                      (o.task.date ?? '')
+                          .compareTo(LogicalDate.addDays(todayDate, -7)) <
                       0,
                 ))
                   Align(
@@ -1088,7 +1288,7 @@ class _TodayBody extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                overdue.task.date,
+                                overdue.task.date ?? '',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -1107,63 +1307,76 @@ class _TodayBody extends StatelessWidget {
               ],
             ],
             SizedBox(height: tokens.itemSpacing),
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: onOpenTimeWaste,
-                    icon: Icon(
-                      Icons.hourglass_bottom_rounded,
-                      color: tokens.warningAmberColor,
-                      size: 18,
-                    ),
-                    label: Text(
-                      l10n.todayWastedTimeButton,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                ActionChip(
+                  avatar: Icon(
+                    Icons.hourglass_bottom_rounded,
+                    color: tokens.warningAmberColor,
+                    size: 18,
                   ),
+                  label: Text(l10n.todayWastedTimeButton),
+                  onPressed: onOpenTimeWaste,
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const FocusTimerScreen(),
-                      ),
-                    ),
-                    icon: Icon(
-                      Icons.play_circle_outline_rounded,
+                ActionChip(
+                  avatar: Icon(
+                    Icons.edit_note_rounded,
+                    color: theme.colorScheme.primary,
+                    size: 18,
+                  ),
+                  label: Text(l10n.todayQuickCaptureTitle),
+                  onPressed: onOpenQuickCapture,
+                ),
+                if (showWeeklyReviewBanner)
+                  ActionChip(
+                    avatar: Icon(
+                      Icons.auto_graph_rounded,
                       color: theme.colorScheme.primary,
                       size: 18,
                     ),
-                    label: Text(
-                      l10n.todayStartPomodoro,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    label: Text(l10n.weeklyReviewBannerTitle),
+                    onPressed: onOpenWeeklyReview,
                   ),
-                ),
               ],
             ),
           ],
         );
 
-        final tasksCard = Card(
+        final tasksCard = RepaintBoundary(
+          child: Card(
           child: Padding(
             padding: EdgeInsets.all(tokens.cardPadding),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 tasksHeaderWidget,
-                if (incompleteTasks.isNotEmpty)
+                if (topPriorityTasks.isNotEmpty) ...[
+                  buildTopPrioritiesHeader(),
                   ListView.separated(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    itemCount: incompleteTasks.length,
+                    itemCount: topPriorityTasks.length,
                     separatorBuilder: (_, _) =>
                         SizedBox(height: tokens.itemSpacing * 0.75),
-                    itemBuilder: (_, i) => buildTaskCard(incompleteTasks[i]),
+                    itemBuilder: (_, i) => buildTaskCard(topPriorityTasks[i]),
+                  ),
+                  if (regularIncompleteTasks.isNotEmpty) ...[
+                    SizedBox(height: tokens.itemSpacing),
+                    const Divider(height: 1),
+                    SizedBox(height: tokens.itemSpacing),
+                  ],
+                ],
+                if (regularIncompleteTasks.isNotEmpty)
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: regularIncompleteTasks.length,
+                    separatorBuilder: (_, _) =>
+                        SizedBox(height: tokens.itemSpacing * 0.75),
+                    itemBuilder: (_, i) =>
+                        buildTaskCard(regularIncompleteTasks[i]),
                   ),
                 if (completedTasks.isNotEmpty) ...[
                   SizedBox(height: tokens.itemSpacing),
@@ -1199,19 +1412,24 @@ class _TodayBody extends StatelessWidget {
               ],
             ),
           ),
+        ),
         );
 
         final rightColumn = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _DailyScoresSummaryCard(log: log),
-            SizedBox(height: tokens.itemSpacing),
-            NumberedNotesCard(
-              logicalDate: todayDate,
-              notesText: log?.notesText ?? '',
-              extractedTags: log?.extractedTags ?? const [],
-              onSaveNotes: onSaveNotes,
-              onOpenQuickCapture: onOpenQuickCapture,
+            if (hasEvaluatedScores) ...[
+              RepaintBoundary(child: _DailyScoresSummaryCard(log: log)),
+              SizedBox(height: tokens.itemSpacing),
+            ],
+            RepaintBoundary(
+              child: NumberedNotesCard(
+                logicalDate: todayDate,
+                notesText: log?.notesText ?? '',
+                extractedTags: log?.extractedTags ?? const [],
+                onSaveNotes: onSaveNotes,
+                onOpenQuickCapture: onOpenQuickCapture,
+              ),
             ),
             SizedBox(height: tokens.itemSpacing),
             FilledButton.icon(
@@ -1225,20 +1443,31 @@ class _TodayBody extends StatelessWidget {
         final headerSection = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TodayHeaderCard(
-              logicalDate: todayDate,
-              progress: progress,
-              doneLeaves: doneLeaves,
-              totalLeaves: totalLeaves,
-              streakDays: streak,
-              wastedMinutes: wastedMinutes,
-              focusMinutes: focusMinutes,
-              netFocusPercent: netFocusPercent,
-              isOffDay: isOffDay,
-              isFrozen: isFrozen,
-              onWastedTimeTap: onOpenTimeWaste,
-              onToggleOffDay: onToggleOffDay,
+            RepaintBoundary(
+              child: TodayHeaderCard(
+                logicalDate: todayDate,
+                progress: progress,
+                doneLeaves: doneLeaves,
+                totalLeaves: totalLeaves,
+                streakDays: streak,
+                wastedMinutes: wastedMinutes,
+                focusMinutes: focusMinutes,
+                netFocusPercent: netFocusPercent,
+                isOffDay: isOffDay,
+                isFrozen: isFrozen,
+                onWastedTimeTap: onOpenTimeWaste,
+                onToggleOffDay: onToggleOffDay,
+              ),
             ),
+            if (todayEvents.isNotEmpty) ...[
+              SizedBox(height: tokens.itemSpacing),
+              RepaintBoundary(
+                child: _TodayEventsBar(
+                  events: todayEvents,
+                  onManageTap: onOpenEvents,
+                ),
+              ),
+            ],
             if (isFrozen) ...[
               SizedBox(height: tokens.itemSpacing),
               Container(
@@ -1270,14 +1499,6 @@ class _TodayBody extends StatelessWidget {
                       ),
                   ],
                 ),
-              ),
-            ],
-            if (isOffDay) ...[
-              SizedBox(height: tokens.itemSpacing),
-              _InfoStrip(
-                icon: Icons.beach_access_rounded,
-                color: theme.colorScheme.secondary,
-                text: l10n.todayOffDayBanner,
               ),
             ],
             if (carryoverCandidate != null) ...[
@@ -1348,15 +1569,43 @@ class _TodayBody extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (incompleteTasks.isNotEmpty)
+                        if (topPriorityTasks.isNotEmpty) ...[
+                          SliverToBoxAdapter(
+                            child: wrapCentered(buildTopPrioritiesHeader()),
+                          ),
                           SliverList.builder(
-                            itemCount: incompleteTasks.length,
+                            itemCount: topPriorityTasks.length,
                             itemBuilder: (_, i) => wrapCentered(
                               Padding(
                                 padding: EdgeInsets.only(
                                   bottom: tokens.itemSpacing * 0.75,
                                 ),
-                                child: buildTaskCard(incompleteTasks[i]),
+                                child: buildTaskCard(topPriorityTasks[i]),
+                              ),
+                            ),
+                          ),
+                          if (regularIncompleteTasks.isNotEmpty)
+                            SliverToBoxAdapter(
+                              child: wrapCentered(
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    bottom: tokens.itemSpacing * 0.75,
+                                  ),
+                                  child: const Divider(height: 1),
+                                ),
+                              ),
+                            ),
+                        ],
+                        if (regularIncompleteTasks.isNotEmpty)
+                          SliverList.builder(
+                            itemCount: regularIncompleteTasks.length,
+                            itemBuilder: (_, i) => wrapCentered(
+                              Padding(
+                                padding: EdgeInsets.only(
+                                  bottom: tokens.itemSpacing * 0.75,
+                                ),
+                                child:
+                                    buildTaskCard(regularIncompleteTasks[i]),
                               ),
                             ),
                           ),
@@ -1402,69 +1651,28 @@ class _TodayBody extends StatelessWidget {
                               ),
                             ),
                           ),
-                        SliverToBoxAdapter(
-                          child: wrapCentered(
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Card(
-                                  child: Padding(
-                                    padding:
-                                        EdgeInsets.all(tokens.cardPadding),
-                                    child: overdueFooterWidget,
-                                  ),
-                                ),
-                                SizedBox(height: tokens.itemSpacing),
-                                rightColumn,
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
+          SliverToBoxAdapter(
+            child: wrapCentered(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(tokens.cardPadding),
+                      child: overdueFooterWidget,
                     ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _InfoStrip extends StatelessWidget {
-  const _InfoStrip({
-    required this.icon,
-    required this.color,
-    required this.text,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = theme.extension<AppDesignTokens>()!;
-    return Container(
-      padding: EdgeInsets.all(tokens.cardPadding * 0.85),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(tokens.cardRadius),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: theme.textTheme.bodyMedium,
+                  ),
+                  SizedBox(height: tokens.itemSpacing),
+                  rightColumn,
+                ],
+              ),
             ),
           ),
         ],
       ),
-    );
+            ),
+          ],
+        );
   }
 }
 
@@ -1527,24 +1735,32 @@ class _TaskItemCard extends StatelessWidget {
     required this.project,
     required this.unitPomodoroMin,
     required this.isFrozen,
+    required this.hasActiveTimer,
+    required this.activeTimerTaskId,
     required this.onStartFocus,
     required this.onEditTask,
     required this.onToggleTask,
     required this.onAddSubtask,
     required this.onDeleteTask,
     required this.onCarryOverSingle,
+    required this.onToggleTopPriority,
+    required this.onQuickMove,
   });
 
   final TaskWithSubtasks item;
   final Project? project;
   final int unitPomodoroMin;
   final bool isFrozen;
+  final bool hasActiveTimer;
+  final String? activeTimerTaskId;
   final void Function(TaskItem task) onStartFocus;
   final void Function(TaskItem task) onEditTask;
   final void Function(String taskId, bool nextValue) onToggleTask;
   final void Function(String parentTaskId) onAddSubtask;
   final void Function(String taskId) onDeleteTask;
   final void Function(String taskId) onCarryOverSingle;
+  final void Function(String taskId, bool nextTopPriority) onToggleTopPriority;
+  final void Function(TaskItem task) onQuickMove;
 
   @override
   Widget build(BuildContext context) {
@@ -1553,7 +1769,7 @@ class _TaskItemCard extends StatelessWidget {
     final tokens = theme.extension<AppDesignTokens>()!;
     final task = item.task;
     final completed = item.effectiveCompleted;
-    final est = task.estimatedMinutes;
+    final est = item.effectiveEstimatedMinutes;
     final poms = PomodoroMath.derivedPomodoroCount(
       minutes: est,
       unitMinutes: task.customPomodoroMin ?? unitPomodoroMin,
@@ -1669,50 +1885,84 @@ class _TaskItemCard extends StatelessWidget {
                   ),
                 ),
               ),
+              if (!completed)
+                IconButton(
+                  tooltip: task.isTopPriority
+                      ? l10n.todayTopPriorityUnpinTooltip
+                      : l10n.todayTopPriorityPinTooltip,
+                  constraints:
+                      const BoxConstraints(minWidth: 44, minHeight: 44),
+                  icon: Icon(
+                    task.isTopPriority
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    color: task.isTopPriority
+                        ? tokens.warningAmberColor
+                        : theme.colorScheme.onSurfaceVariant,
+                    size: 22,
+                  ),
+                  onPressed: isFrozen
+                      ? null
+                      : () => onToggleTopPriority(task.id, !task.isTopPriority),
+                ),
               // 1-Tap Play Pomodoro button right next to each incomplete task
               if (!completed)
                 IconButton(
-                  tooltip: l10n.todayStartPomodoro,
+                  tooltip: hasActiveTimer && activeTimerTaskId != task.id
+                      ? l10n.timerStopFirstToSwitchTask
+                      : l10n.todayStartPomodoro,
                   constraints:
                       const BoxConstraints(minWidth: 48, minHeight: 48),
                   icon: Icon(
                     Icons.play_circle_filled_rounded,
-                    color: theme.colorScheme.primary,
+                    color: hasActiveTimer && activeTimerTaskId != task.id
+                        ? theme.disabledColor
+                        : theme.colorScheme.primary,
                     size: 30,
                   ),
-                  onPressed: () => onStartFocus(task),
+                  onPressed: hasActiveTimer && activeTimerTaskId != task.id
+                      ? null
+                      : () => onStartFocus(task),
                 ),
-              PopupMenuButton<String>(
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                onSelected: (v) {
-                  if (v == 'edit') onEditTask(task);
-                  if (v == 'subtask') onAddSubtask(task.id);
-                  if (v == 'carry') onCarryOverSingle(task.id);
-                  if (v == 'delete') onDeleteTask(task.id);
-                },
-                itemBuilder: (_) => [
-                  if (!isFrozen)
-                    PopupMenuItem(
-                      value: 'edit',
-                      child: Text(l10n.todayEditTaskTitle),
-                    ),
-                  if (!isFrozen)
-                    PopupMenuItem(
-                      value: 'subtask',
-                      child: Text(l10n.todayAddSubtaskTooltip),
-                    ),
-                  if (!completed)
-                    PopupMenuItem(
-                      value: 'carry',
-                      child: Text(l10n.todayCarryoverSingleAction),
-                    ),
-                  if (!isFrozen)
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text(l10n.todayDeleteTaskTooltip),
-                    ),
-                ],
-              ),
+              if (!(isFrozen && completed))
+                PopupMenuButton<String>(
+                  constraints:
+                      const BoxConstraints(minWidth: 48, minHeight: 48),
+                  onSelected: (v) {
+                    if (v == 'edit') onEditTask(task);
+                    if (v == 'subtask') onAddSubtask(task.id);
+                    if (v == 'move') onQuickMove(task);
+                    if (v == 'carry') onCarryOverSingle(task.id);
+                    if (v == 'delete') onDeleteTask(task.id);
+                  },
+                  itemBuilder: (_) => [
+                    if (!isFrozen)
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Text(l10n.todayEditTaskTitle),
+                      ),
+                    if (!isFrozen)
+                      PopupMenuItem(
+                        value: 'subtask',
+                        child: Text(l10n.todayAddSubtaskTooltip),
+                      ),
+                    if (!completed)
+                      PopupMenuItem(
+                        value: 'move',
+                        child: Text(l10n.quickMoveTooltip),
+                      ),
+                    if (!completed)
+                      PopupMenuItem(
+                        value: 'carry',
+                        child: Text(l10n.todayCarryoverSingleAction),
+                      ),
+                    if (!isFrozen)
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(l10n.todayDeleteTaskTooltip),
+                      ),
+                  ],
+                ),
             ],
           ),
           if (item.hasSubtasks) ...[
@@ -1729,50 +1979,74 @@ class _TaskItemCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             for (final sub in item.subtasks)
-              InkWell(
-                borderRadius: BorderRadius.circular(tokens.chipRadius),
-                onTap: isFrozen
-                    ? null
-                    : () => onToggleTask(sub.id, !sub.isCompleted),
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 12),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: Checkbox(
-                          value: sub.isCompleted,
-                          onChanged: isFrozen
-                              ? null
-                              : (val) => onToggleTask(sub.id, val ?? false),
-                        ),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 12),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Checkbox(
+                        value: sub.isCompleted,
+                        onChanged: isFrozen
+                            ? null
+                            : (val) => onToggleTask(sub.id, val ?? false),
                       ),
-                      Expanded(
-                        child: Text(
-                          sub.title,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            decoration: sub.isCompleted
-                                ? TextDecoration.lineThrough
-                                : null,
-                            color: sub.isCompleted
-                                ? theme.colorScheme.onSurfaceVariant
-                                : theme.colorScheme.onSurface,
+                    ),
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(tokens.chipRadius),
+                        onTap: isFrozen ? null : () => onEditTask(sub),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 10,
+                          ),
+                          child: Text(
+                            sub.title,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              decoration: sub.isCompleted
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                              color: sub.isCompleted
+                                  ? theme.colorScheme.onSurfaceVariant
+                                  : theme.colorScheme.onSurface,
+                            ),
                           ),
                         ),
                       ),
-                      if (!isFrozen)
-                        IconButton(
-                          tooltip: l10n.todayDeleteTaskTooltip,
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
-                          ),
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                          onPressed: () => onDeleteTask(sub.id),
+                    ),
+                    if (!sub.isCompleted)
+                      IconButton(
+                        tooltip: hasActiveTimer && activeTimerTaskId != sub.id
+                            ? l10n.timerStopFirstToSwitchTask
+                            : l10n.todayStartPomodoro,
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
                         ),
-                    ],
-                  ),
+                        icon: Icon(
+                          Icons.play_circle_outline_rounded,
+                          color: hasActiveTimer && activeTimerTaskId != sub.id
+                              ? theme.disabledColor
+                              : theme.colorScheme.primary,
+                          size: 22,
+                        ),
+                        onPressed: hasActiveTimer && activeTimerTaskId != sub.id
+                            ? null
+                            : () => onStartFocus(sub),
+                      ),
+                    if (!isFrozen)
+                      IconButton(
+                        tooltip: l10n.todayDeleteTaskTooltip,
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () => onDeleteTask(sub.id),
+                      ),
+                  ],
                 ),
               ),
           ],
@@ -1940,6 +2214,115 @@ class _ScoreTile extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+class _TodayEventsBar extends StatelessWidget {
+  const _TodayEventsBar({
+    required this.events,
+    required this.onManageTap,
+  });
+
+  final List<CalendarEvent> events;
+  final VoidCallback onManageTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final tokens = theme.extension<AppDesignTokens>()!;
+
+    return Card(
+      child: Padding(
+        padding: EdgeInsets.all(tokens.cardPadding * 0.85),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.event_note_rounded,
+                  size: 18,
+                  color: theme.colorScheme.secondary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.todayEventsBarTitle(events.length),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: onManageTap,
+                  child: Text(l10n.eventsScreenTitle),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 44,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: events.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, index) {
+                  final ev = events[index];
+                  return InkWell(
+                    onTap: onManageTap,
+                    borderRadius: BorderRadius.circular(tokens.chipRadius),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.secondary
+                            .withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(tokens.chipRadius),
+                        border: Border.all(
+                          color: theme.colorScheme.secondary
+                              .withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(
+                              '${ev.startTime}–${ev.endTime}',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: theme.colorScheme.secondary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 160),
+                            child: Text(
+                              ev.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

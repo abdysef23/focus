@@ -36,6 +36,7 @@ class PomodoroRepository {
     String? taskId,
     String? projectId,
     required String mode,
+    String phase = 'focus',
     required int plannedDurationSec,
     required DateTime startedAtUtc,
     DateTime? pausedAtUtc,
@@ -50,6 +51,7 @@ class PomodoroRepository {
             taskId: Value(taskId),
             projectId: Value(projectId),
             mode: Value(mode),
+            phase: Value(phase),
             plannedDurationSec: Value(plannedDurationSec),
             startedAt: startedAtUtc.toUtc(),
             pausedAt: Value(pausedAtUtc?.toUtc()),
@@ -86,18 +88,36 @@ class PomodoroRepository {
     required bool completed,
     required bool wasInterrupted,
     required bool isManual,
+    String kind = 'focus',
     String? taskId,
     String? projectId,
   }) async {
     await _todayRepository.ensureDailyLog(logicalDate);
 
-    // Resolve project_id from task if not explicitly provided.
+    // Resolve project_id from task if not explicitly provided and promote
+    // unscheduled tasks (`inbox` / `someday` / `this_week`) on focus sessions.
     var resolvedProjectId = projectId;
-    if (resolvedProjectId == null && taskId != null) {
+    if (taskId != null) {
       final task = await (_db.select(_db.tasks)
             ..where((t) => t.id.equals(taskId) & t.deletedAt.isNull()))
           .getSingleOrNull();
-      resolvedProjectId = task?.projectId;
+      if (task != null) {
+        resolvedProjectId ??= task.projectId;
+        if (kind == 'focus' &&
+            (task.bucket != 'scheduled' || task.date == null)) {
+          final todayLogical = await _todayRepository.computeLogicalToday();
+          if (logicalDate == todayLogical) {
+            try {
+              await _todayRepository.promoteUnscheduledTaskToToday(
+                taskId: taskId,
+                todayDate: logicalDate,
+              );
+            } on FrozenDayException {
+              // Session still saves safely when today is already frozen.
+            }
+          }
+        }
+      }
     }
 
     final id = sessionId ?? DeterministicUuid.v4();
@@ -105,29 +125,60 @@ class PomodoroRepository {
     final safeActual = actualDurationSec < 0 ? 0 : actualDurationSec;
     final safePlanned = plannedDurationSec < 0 ? 0 : plannedDurationSec;
 
-    await _db.into(_db.pomodoroSessions).insertOnConflictUpdate(
-          PomodoroSessionsCompanion.insert(
-            id: id,
-            userId: userId,
-            date: logicalDate,
-            startedAt: startedAtUtc.toUtc(),
-            endedAt: Value(endedAtUtc.toUtc()),
-            durationSec: Value(safeActual),
-            kind: const Value('focus'),
-            taskId: Value(taskId),
-            completed: Value(completed && !wasInterrupted),
-            projectId: Value(resolvedProjectId),
-            mode: Value(mode),
-            plannedDurationSec: Value(safePlanned),
-            actualDurationSec: Value(safeActual),
-            wasInterrupted: Value(wasInterrupted),
-            isManual: Value(isManual),
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
+    final existing = await (_db.select(_db.pomodoroSessions)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
 
-    await _todayRepository.recomputeDailyStat(logicalDate);
+    if (existing != null) {
+      await (_db.update(_db.pomodoroSessions)..where((t) => t.id.equals(id)))
+          .write(
+        PomodoroSessionsCompanion(
+          date: Value(logicalDate),
+          startedAt: Value(startedAtUtc.toUtc()),
+          endedAt: Value(endedAtUtc.toUtc()),
+          durationSec: Value(safeActual),
+          kind: Value(kind),
+          taskId: Value(taskId),
+          completed: Value(completed && !wasInterrupted),
+          projectId: Value(resolvedProjectId),
+          mode: Value(mode),
+          plannedDurationSec: Value(safePlanned),
+          actualDurationSec: Value(safeActual),
+          wasInterrupted: Value(wasInterrupted),
+          isManual: Value(isManual),
+          deletedAt: const Value(null),
+          updatedAt: Value(now),
+          isSynced: const Value(false),
+        ),
+      );
+    } else {
+      await _db.into(_db.pomodoroSessions).insert(
+            PomodoroSessionsCompanion.insert(
+              id: id,
+              userId: userId,
+              date: logicalDate,
+              startedAt: startedAtUtc.toUtc(),
+              endedAt: Value(endedAtUtc.toUtc()),
+              durationSec: Value(safeActual),
+              kind: Value(kind),
+              taskId: Value(taskId),
+              completed: Value(completed && !wasInterrupted),
+              projectId: Value(resolvedProjectId),
+              mode: Value(mode),
+              plannedDurationSec: Value(safePlanned),
+              actualDurationSec: Value(safeActual),
+              wasInterrupted: Value(wasInterrupted),
+              isManual: Value(isManual),
+              createdAt: now,
+              updatedAt: now,
+              isSynced: const Value(false),
+            ),
+          );
+    }
+
+    if (kind == 'focus') {
+      await _todayRepository.recomputeDailyStat(logicalDate);
+    }
     return id;
   }
 
@@ -140,8 +191,11 @@ class PomodoroRepository {
     String? projectId,
     int? dayCutoffHour,
   }) async {
-    if (durationMinutes <= 0) {
-      throw ArgumentError('Duration must be greater than 0 minutes.');
+    if (durationMinutes <= 0 || durationMinutes > 720) {
+      throw ArgumentError('Duration must be between 1 and 720 minutes.');
+    }
+    if (startedAtLocal.isAfter(DateTime.now().add(const Duration(minutes: 5)))) {
+      throw ArgumentError('Manual session cannot start in the future.');
     }
     final cutoff =
         dayCutoffHour ?? (await _todayRepository.ensureSettings()).dayCutoffHour;

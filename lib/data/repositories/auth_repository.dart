@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -37,6 +39,22 @@ class AuthStateSnapshot {
 }
 
 class AuthController extends Notifier<AuthStateSnapshot> {
+  Future<void>? _pendingMigration;
+
+  Future<void> _activateAuthenticatedUser(User user) async {
+    try {
+      await (_pendingMigration ??= _migrateGuestDataToUser(user.id));
+    } finally {
+      _pendingMigration = null;
+    }
+    if (!ref.mounted) return;
+    state = AuthStateSnapshot(
+      userId: user.id,
+      email: user.email,
+      isAuthenticated: true,
+    );
+  }
+
   @override
   AuthStateSnapshot build() {
     final client = _tryGetSupabaseClient();
@@ -47,11 +65,7 @@ class AuthController extends Notifier<AuthStateSnapshot> {
       if (user == null) {
         state = AuthStateSnapshot.guest;
       } else {
-        state = AuthStateSnapshot(
-          userId: user.id,
-          email: user.email,
-          isAuthenticated: true,
-        );
+        unawaited(_activateAuthenticatedUser(user));
       }
     });
     ref.onDispose(sub.cancel);
@@ -79,12 +93,7 @@ class AuthController extends Notifier<AuthStateSnapshot> {
     );
     final user = res.user;
     if (user != null) {
-      await _migrateGuestDataToUser(user.id);
-      state = AuthStateSnapshot(
-        userId: user.id,
-        email: user.email,
-        isAuthenticated: true,
-      );
+      await _activateAuthenticatedUser(user);
     }
   }
 
@@ -102,12 +111,7 @@ class AuthController extends Notifier<AuthStateSnapshot> {
     );
     final user = res.user;
     if (user != null && res.session != null) {
-      await _migrateGuestDataToUser(user.id);
-      state = AuthStateSnapshot(
-        userId: user.id,
-        email: user.email,
-        isAuthenticated: true,
-      );
+      await _activateAuthenticatedUser(user);
       return true;
     }
     return false; // Email confirmation required if enabled in Supabase
@@ -165,6 +169,11 @@ class AuthController extends Notifier<AuthStateSnapshot> {
                 autoStartBreak: Value(guestSettings.autoStartBreak),
                 disableBreaks: Value(guestSettings.disableBreaks),
                 endingSoonAlertMin: Value(guestSettings.endingSoonAlertMin),
+                dailyFocusBudgetMin: Value(guestSettings.dailyFocusBudgetMin),
+                effectiveDayHours: Value(guestSettings.effectiveDayHours),
+                defaultTaskEstimateMin:
+                    Value(guestSettings.defaultTaskEstimateMin),
+                weeklyReviewDay: Value(guestSettings.weeklyReviewDay),
                 createdAt: guestSettings.createdAt,
                 updatedAt: now,
               ),
@@ -281,6 +290,7 @@ class AuthController extends Notifier<AuthStateSnapshot> {
         'weekly_reviews',
         'pomodoro_sessions',
         'time_waste_entries',
+        'calendar_events',
       ]) {
         await db.customStatement(
           'UPDATE $tableSql SET user_id = ?, is_synced = 0 WHERE user_id = ?',

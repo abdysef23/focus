@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/deterministic_uuid.dart';
 import '../../core/utils/logical_date.dart';
+import '../../core/utils/pomodoro_math.dart';
 import '../../core/utils/utc_time.dart';
 import '../local/database.dart';
 import '../local/database_provider.dart';
@@ -199,6 +200,79 @@ class ChallengesRepository {
       }
     }
     return streak;
+  }
+
+  /// Computes a balanced 0..10 initial score suggestion from day discipline.
+  static int computeSuggestedInitialScore({
+    required int completedTasks,
+    required int totalTasks,
+    required int focusMinutes,
+    required int wastedMinutes,
+  }) {
+    if (totalTasks == 0 && focusMinutes == 0 && wastedMinutes == 0) {
+      return 7;
+    }
+    final taskRatio =
+        totalTasks == 0 ? 0.65 : (completedTasks / totalTasks).clamp(0.0, 1.0);
+    final netFocusRatio = PomodoroMath.netFocusRatio(
+      focusMinutes: focusMinutes,
+      wastedMinutes: wastedMinutes,
+    );
+    final focusVolume = (focusMinutes / 120.0).clamp(0.0, 1.0);
+    return ((taskRatio * 4.5) + (netFocusRatio * 3.5) + (focusVolume * 2.0))
+        .round()
+        .clamp(0, 10);
+  }
+
+  /// Reads today's `daily_stats` / live rows to suggest an initial score `0..10`.
+  Future<int> computeSuggestedScoreForDate(String ymd) async {
+    final stat = await (_db.select(_db.dailyStats)
+          ..where((t) => t.userId.equals(userId) & t.date.equals(ymd)))
+        .getSingleOrNull();
+    if (stat != null) {
+      return computeSuggestedInitialScore(
+        completedTasks: stat.completedTasks,
+        totalTasks: stat.totalTasks,
+        focusMinutes: stat.focusMinutes,
+        wastedMinutes: stat.wastedMinutes,
+      );
+    }
+
+    final tasks = await (_db.select(_db.tasks)
+          ..where((t) =>
+              t.userId.equals(userId) &
+              t.bucket.equals('scheduled') &
+              t.date.equals(ymd) &
+              t.deletedAt.isNull()))
+        .get();
+    final waste = await (_db.select(_db.timeWasteEntries)
+          ..where((t) =>
+              t.userId.equals(userId) &
+              t.date.equals(ymd) &
+              t.deletedAt.isNull()))
+        .get();
+    final focus = await (_db.select(_db.pomodoroSessions)
+          ..where((t) =>
+              t.userId.equals(userId) &
+              t.date.equals(ymd) &
+              t.kind.equals('focus') &
+              t.deletedAt.isNull()))
+        .get();
+
+    final leafTasks = [
+      for (final t in tasks)
+        if (!tasks.any((c) => c.parentTaskId == t.id)) t,
+    ];
+    final done = leafTasks.where((t) => t.isCompleted).length;
+    final wastedMin = waste.fold<int>(0, (s, w) => s + w.minutes);
+    final focusMin = PomodoroMath.mergedFocusSeconds(focus) ~/ 60;
+
+    return computeSuggestedInitialScore(
+      completedTasks: done,
+      totalTasks: leafTasks.length,
+      focusMinutes: focusMin,
+      wastedMinutes: wastedMin,
+    );
   }
 
   Future<String> createChallenge({

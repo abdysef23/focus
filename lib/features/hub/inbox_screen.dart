@@ -44,7 +44,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
 
   Future<void> _scheduleItem(
     BuildContext context,
-    InboxItem item,
+    TaskItem item,
     String targetDate,
   ) async {
     final l10n = AppLocalizations.of(context);
@@ -72,7 +72,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
 
   Future<void> _pickDateAndSchedule(
     BuildContext context,
-    InboxItem item,
+    TaskItem item,
     String todayDate,
   ) async {
     final initialUtc = LogicalDate.parseYmdUtc(todayDate);
@@ -170,7 +170,10 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                               ],
                               if (projects.isNotEmpty)
                                 DropdownButton<String?>(
-                                  value: _quickProjectId,
+                                  value: projects
+                                          .any((p) => p.id == _quickProjectId)
+                                      ? _quickProjectId
+                                      : null,
                                   underline: const SizedBox.shrink(),
                                   hint: Text(l10n.todayNoProject),
                                   items: [

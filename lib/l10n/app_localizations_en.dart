@@ -141,7 +141,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String todayTasksSummary(int done, int total) {
-    return '$done of $total leaf tasks';
+    return '$done of $total tasks';
   }
 
   @override
@@ -534,9 +534,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsAuthSubtitle =>
       'Enabled in Stage 3 once Supabase is connected — reads/writes work locally via Drift';
-
-  @override
-  String get settingsBackToDesignLab => 'Back to Today';
 
   @override
   String get placeholderSectionTitle => 'Coming in Upcoming Phases';
@@ -1290,4 +1287,432 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get syncTooltipError => 'Sync error — tap to retry';
+
+  @override
+  String get hubEventsTitle => 'Events & Schedule';
+
+  @override
+  String get hubEventsSubtitle =>
+      'Lectures, exams & fixed times (excluded from task stats)';
+
+  @override
+  String get eventsScreenTitle => 'Events & Schedule';
+
+  @override
+  String get eventsAddButton => 'New Event';
+
+  @override
+  String get eventsEditTitle => 'Edit Event';
+
+  @override
+  String get eventsTitleHint => 'Title (e.g., Anatomy Lecture)';
+
+  @override
+  String get eventsStartDateLabel => 'Start date';
+
+  @override
+  String get eventsEndDateLabel => 'End date (optional)';
+
+  @override
+  String get eventsNoEndDate => 'Single day / Open';
+
+  @override
+  String get eventsStartTimeLabel => 'Start';
+
+  @override
+  String get eventsEndTimeLabel => 'End';
+
+  @override
+  String get eventsRepeatDaysLabel => 'Repeat weekly on (optional)';
+
+  @override
+  String get eventsNoteHint => 'Location or notes (optional)';
+
+  @override
+  String get eventsEmptyTitle => 'No scheduled events yet';
+
+  @override
+  String get eventsEmptySubtitle =>
+      'Fixed appointments appear on your Today bar without lowering task percentages.';
+
+  @override
+  String get eventsDeleteConfirm => 'Delete this event?';
+
+  @override
+  String todayEventsBarTitle(int count) {
+    return 'Today\'s Schedule ($count)';
+  }
+
+  @override
+  String get settingsLongBreakInterval => 'Sessions before long break';
+
+  @override
+  String get settingsEndingSoonAlert => 'Ending-soon alert (min before end)';
+
+  @override
+  String get timerPhaseShortBreak => 'Short Break';
+
+  @override
+  String get timerPhaseLongBreak => 'Long Break';
+
+  @override
+  String timerStartBreakButton(int minutes) {
+    return 'Start Break (${minutes}m)';
+  }
+
+  @override
+  String get timerSkipBreakButton => 'Skip Break';
+
+  @override
+  String get timerExtendFiveMinButton => '+5 min';
+
+  @override
+  String get timerEndingSoonSnackbar => 'Session ending soon';
+
+  @override
+  String get timerBackgroundTitle => 'Timer Background';
+
+  @override
+  String get timerBgNone => 'Theme Default';
+
+  @override
+  String get timerBgSereneDawn => 'Dawn Horizon';
+
+  @override
+  String get timerBgEmeraldMist => 'Emerald Forest';
+
+  @override
+  String get timerBgNightSky => 'Starry Night';
+
+  @override
+  String get timerBgWarmSand => 'Calm Sand';
+
+  @override
+  String get timerBgInkMinimal => 'Minimal Ink';
+
+  @override
+  String get timerBgPickPhoto => 'Choose from device';
+
+  @override
+  String get timerBgLocalOnlyHint => 'Stored locally on this device only';
+
+  @override
+  String get timerWhiteNoiseTitle => 'Ambient Sound';
+
+  @override
+  String get timerNoiseOff => 'Off';
+
+  @override
+  String get timerNoiseRain => 'Gentle Rain';
+
+  @override
+  String get timerNoiseWind => 'Forest Wind';
+
+  @override
+  String get timerNoiseBrown => 'Deep Focus Hum';
+
+  @override
+  String get timerNoiseCafe => 'Warm Ambience';
+
+  @override
+  String get timerNoiseVolumeLabel => 'Volume';
+
+  @override
+  String get analyticsGanttTitle => 'Daily Focus & Waste Timeline';
+
+  @override
+  String get analyticsGanttEmpty =>
+      'Log focus or waste sessions in this period to view timeline.';
+
+  @override
+  String get analyticsGanttFocusLegend => 'Focus (merged)';
+
+  @override
+  String get analyticsGanttWasteLegend => 'Time lost';
+
+  @override
+  String get analyticsEstimationTitle => 'Estimation Accuracy by Project';
+
+  @override
+  String get analyticsEstimationEmpty =>
+      'Add estimated minutes to project tasks and focus to measure accuracy.';
+
+  @override
+  String analyticsEstimationDetail(int est, int actual) {
+    return 'Est ${est}m · Actual ${actual}m';
+  }
+
+  @override
+  String challengesSuggestedScoreLabel(int score) {
+    return 'Suggested from today\'s discipline: $score/10';
+  }
+
+  @override
+  String get challengesApplySuggestion => 'Apply';
+
+  @override
+  String get settingsExportCsvButton => 'Export Weekly CSV Backup';
+
+  @override
+  String settingsCsvExported(String path) {
+    return 'CSV & backup saved to: $path';
+  }
+
+  @override
+  String get settingsAutoWeeklyBackupNote =>
+      'Automatic weekly local backup active (JSON + CSV, keeps latest 5)';
+
+  @override
+  String get migrationBackupFailedTitle => 'Backup Required Before Upgrade';
+
+  @override
+  String migrationBackupFailedBody(String error) {
+    return 'Could not create a safety backup before upgrading your local database. Opening has been paused to protect your data.\n\nDetails: $error';
+  }
+
+  @override
+  String get retryAction => 'Retry';
+
+  @override
+  String get navPlanning => 'Planning';
+
+  @override
+  String get navFocus => 'Focus';
+
+  @override
+  String get navGoals => 'Goals';
+
+  @override
+  String get todayTopPrioritiesTitle => 'Top 1–3 Priorities';
+
+  @override
+  String get todayTopPriorityPinTooltip => 'Pin to Top Priorities';
+
+  @override
+  String get todayTopPriorityUnpinTooltip => 'Remove from Top Priorities';
+
+  @override
+  String get todayTopPriorityMaxSnackbar =>
+      'You can pin at most 3 top priorities per day';
+
+  @override
+  String get planningScheduleTab => 'Week & Unplanned';
+
+  @override
+  String get planningSomedayTab => 'Someday';
+
+  @override
+  String get planningRoutinesTab => 'Routines & Events';
+
+  @override
+  String get planningUnplannedSection => 'Unplanned';
+
+  @override
+  String get planningThisWeekHeader => 'This Week';
+
+  @override
+  String get planningThisWeekEmptyCompact =>
+      'No tasks planned for this week yet';
+
+  @override
+  String get planningInboxEmptyCompact => 'Inbox is clear';
+
+  @override
+  String get planningSomedayEmpty =>
+      'Someday list is empty — add future ideas via Quick-Add';
+
+  @override
+  String get goalsProjectsTab => 'Projects';
+
+  @override
+  String get goalsChallengesTab => 'Challenges';
+
+  @override
+  String get quickAddTypeTask => 'Task';
+
+  @override
+  String get quickAddTypeEvent => 'Event';
+
+  @override
+  String get quickAddTitleHint => 'What needs to be done?';
+
+  @override
+  String get quickAddDestToday => 'Today';
+
+  @override
+  String get quickAddDestTomorrow => 'Tomorrow';
+
+  @override
+  String get quickAddDestThisWeek => 'This Week';
+
+  @override
+  String get quickAddDestInbox => 'Inbox';
+
+  @override
+  String get quickAddDestSomeday => 'Someday';
+
+  @override
+  String get quickAddDestPickDate => 'Pick Date';
+
+  @override
+  String get quickAddSavedSnackbar => 'Saved cleanly';
+
+  @override
+  String get quickMoveTooltip => 'Quick Move';
+
+  @override
+  String quickMovedSnackbar(String dest) {
+    return 'Moved to $dest';
+  }
+
+  @override
+  String get analyticsFocusSummaryGroup => 'Focus & Performance Summary';
+
+  @override
+  String get analyticsEmptyOverview =>
+      'Complete a focus session or close your day to see period insights';
+
+  @override
+  String get bucketThisWeekLabel => 'This Week';
+
+  @override
+  String get bucketSomedayLabel => 'Someday';
+
+  @override
+  String get bucketInboxLabel => 'Inbox';
+
+  @override
+  String get projectAddSubtaskHint => 'Add subtask';
+
+  @override
+  String closureStepLabel(int step, int total) {
+    return 'Step $step of $total';
+  }
+
+  @override
+  String get closureStep1Title => 'Review Remaining';
+
+  @override
+  String get closureStep2Title => 'Scores & Challenges';
+
+  @override
+  String get closureStep3Title => 'Prepare Tomorrow';
+
+  @override
+  String get closureStep4Title => 'Close & Freeze Day';
+
+  @override
+  String closureProcrastinationBadge(int count) {
+    return 'Deferred ${count}x';
+  }
+
+  @override
+  String get closureActionSplit => 'Split';
+
+  @override
+  String get closureActionSomeday => 'Someday';
+
+  @override
+  String get closureActionDelete => 'Delete';
+
+  @override
+  String get closureSplitTitle => 'Break into smaller subtasks';
+
+  @override
+  String get closureSplitHint => 'One subtask per line...';
+
+  @override
+  String get closurePrepareTomorrowEmpty =>
+      'No tasks scheduled for tomorrow yet — add one cleanly.';
+
+  @override
+  String get closureChallengesEmpty => 'No active challenges to rate today.';
+
+  @override
+  String closureFreezeSummary(int done, int total) {
+    return 'Today\'s record: $done/$total completed. Freezing locks historical stats.';
+  }
+
+  @override
+  String get closureBackButton => 'Back';
+
+  @override
+  String get closureNextButton => 'Next';
+
+  @override
+  String get weeklyReviewBannerTitle => 'Weekly Review';
+
+  @override
+  String get weeklyReviewBannerSubtitle =>
+      'Reflect on your week & clear previous leftovers';
+
+  @override
+  String get weeklyReviewAdjustmentLabel => 'What will you adjust next week?';
+
+  @override
+  String weeklyReviewLeftoversTitle(int count) {
+    return 'Left over from last week ($count)';
+  }
+
+  @override
+  String get weeklyReviewSavedSnackbar => 'Weekly review saved';
+
+  @override
+  String capacityBarLabel(int scheduledMin, int availableMin) {
+    return '${scheduledMin}m scheduled / ${availableMin}m available';
+  }
+
+  @override
+  String get capacityOverbookedBadge => 'Overbooked';
+
+  @override
+  String get capacityOffDayLabel => 'Off day — capacity paused';
+
+  @override
+  String capacityUnestimatedBadge(int count) {
+    return '(+$count without estimate)';
+  }
+
+  @override
+  String get settingsCapacitySectionTitle => 'Daily Focus Capacity';
+
+  @override
+  String get settingsDailyFocusBudgetLabel => 'Daily focus budget (min)';
+
+  @override
+  String get settingsEffectiveHoursLabel => 'Effective available hours/day';
+
+  @override
+  String get settingsDefaultTaskEstimateLabel => 'Default task estimate (min)';
+
+  @override
+  String get planningViewLists => 'Lists';
+
+  @override
+  String get planningViewGrid => 'Grid';
+
+  @override
+  String planningDayTasksHeader(int count) {
+    return 'Tasks ($count)';
+  }
+
+  @override
+  String get planningGridTapHint => 'Tap any hour slot to add an event';
+
+  @override
+  String get timerStopFirstToSwitchTask =>
+      'Stop the current timer first to switch tasks';
+
+  @override
+  String get settingsClearLocalDataButton => 'Clear Local Data (Reset)';
+
+  @override
+  String get settingsClearLocalDataTitle => 'Clear all local data?';
+
+  @override
+  String get settingsClearLocalDataBody =>
+      'All locally stored tasks, sessions, and notes on this device will be wiped and sync cursors reset. Cloud data in your account will not be deleted.';
+
+  @override
+  String get settingsClearLocalDataDone => 'Local data cleared and reset';
 }

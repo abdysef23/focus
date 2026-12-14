@@ -16,3 +16,10 @@ final challengeDetailProvider = StreamProvider.family<ChallengeWithLogs?,
         todayDate: args.todayDate,
       );
 });
+
+final challengeSuggestedScoreProvider =
+    FutureProvider.family<int, String>((ref, todayDate) {
+  return ref
+      .watch(challengesRepositoryProvider)
+      .computeSuggestedScoreForDate(todayDate);
+});

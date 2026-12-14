@@ -34,7 +34,7 @@ class _NumberedNotesCardState extends ConsumerState<NumberedNotesCard> {
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
   late final AppLifecycleListener _lifecycleListener;
-  late final TodayRepository _cachedTodayRepo;
+  late TodayRepository _cachedTodayRepo;
   late final SyncController _cachedSyncCtrl;
 
   Timer? _debounceTimer;
@@ -63,6 +63,17 @@ class _NumberedNotesCardState extends ConsumerState<NumberedNotesCard> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.logicalDate != widget.logicalDate) {
       _debounceTimer?.cancel();
+      if (_isDirty || _controller.text != _lastSavedText) {
+        final pendingText = _controller.text;
+        unawaited(
+          _cachedTodayRepo
+              .updateNotes(
+                date: oldWidget.logicalDate,
+                notesText: pendingText,
+              )
+              .then((_) => _cachedSyncCtrl.scheduleInactivitySync()),
+        );
+      }
       _isDirty = false;
       _lastSavedText = widget.notesText;
       _controller.text = widget.notesText;
@@ -84,8 +95,12 @@ class _NumberedNotesCardState extends ConsumerState<NumberedNotesCard> {
   }
 
   void _onChanged(String value) {
-    _isDirty = value != _lastSavedText;
-    if (mounted) setState(() {});
+    final nextDirty = value != _lastSavedText;
+    if (nextDirty != _isDirty && mounted) {
+      setState(() => _isDirty = nextDirty);
+    } else {
+      _isDirty = nextDirty;
+    }
     _debounceTimer?.cancel();
     if (!_isDirty) return;
     _debounceTimer = Timer(const Duration(milliseconds: 500), _flushImmediately);
@@ -174,6 +189,9 @@ class _NumberedNotesCardState extends ConsumerState<NumberedNotesCard> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<TodayRepository>(todayRepositoryProvider, (_, next) {
+      _cachedTodayRepo = next;
+    });
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final tokens = theme.extension<AppDesignTokens>()!;
